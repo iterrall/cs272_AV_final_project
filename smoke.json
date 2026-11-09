@@ -1,0 +1,20 @@
+{
+  "lanes_count": 2,
+  "road_length": 500.0,
+  "ego_initial_position": 100.0,
+  "ego_speed": 20.0,
+  "target_lane_index": 1,
+  "target_distance_range": [5.0, 40.0],
+  "relative_speed_range": [-5.0, 5.0],
+  "background_vehicle_counts": [0, 2, 4],
+  "episode_duration_seconds": 3.0,
+  "simulation_frequency": 15,
+  "policy_frequency": 1,
+  "vehicle_length": 5.0,
+  "lane_width": 4.0,
+  "lane_change_duration_seconds": 2.0,
+  "conflict_types": [
+    "closing_gap",
+    "incoming_merge"
+  ]
+}
