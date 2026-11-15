@@ -1,0 +1,8 @@
+README.md
+pyproject.toml
+src/selective_communication.egg-info/PKG-INFO
+src/selective_communication.egg-info/SOURCES.txt
+src/selective_communication.egg-info/dependency_links.txt
+src/selective_communication.egg-info/entry_points.txt
+src/selective_communication.egg-info/requires.txt
+src/selective_communication.egg-info/top_level.txt

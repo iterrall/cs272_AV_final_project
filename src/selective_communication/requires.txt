@@ -1,0 +1,8 @@
+gymnasium<2.0,>=1.0
+highway-env<2.0,>=1.10
+numpy<3.0,>=1.26
+
+[dev]
+pytest<9.0,>=8.0
+pytest-cov<7.0,>=5.0
+ruff<1.0,>=0.8

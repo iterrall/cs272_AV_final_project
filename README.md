@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Selective Vehicle-to-Vehicle Communication
 
 Phase 0–3 implementation for the CS 272 reinforcement-learning final project.
@@ -55,6 +54,3 @@ src/selective_communication/
 
 All scenario generation and environment resets accept explicit seeds. A fixed seed produces
 the same scenario layout and initial observation.
-=======
-# cs272_AV_final_project
->>>>>>> 8577b5806a9775df0d2a0ec8f0f26ac57cbf5c82
