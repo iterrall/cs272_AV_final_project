@@ -11,6 +11,7 @@ build/
 artifacts/
 results/
 models/
+outputs/
 tmp/
 upload/
 data/raw/

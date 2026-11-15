@@ -9,9 +9,10 @@ description = "A reproducible HighwayEnv prototype for selective V2V communicati
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "gymnasium>=1.0,<2.0",
-    "highway-env>=1.10,<2.0",
+    "gymnasium==1.4.0",
+    "highway-env==1.12.1",
     "numpy>=1.26,<3.0",
+    "pygame-ce==2.5.8",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +24,7 @@ dev = [
 
 [project.scripts]
 selective-communication-smoke = "selective_communication.cli.smoke_test:main"
+selective-communication-collect-rollouts = "selective_communication.cli.collect_rollouts:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

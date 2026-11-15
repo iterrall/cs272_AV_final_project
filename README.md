@@ -20,6 +20,7 @@ uv sync --extra dev
 uv run pytest
 uv run ruff check .
 uv run selective-communication-smoke
+uv run selective-communication-collect-rollouts --episodes 3
 ```
 
 Using an existing virtual environment:
@@ -54,3 +55,16 @@ src/selective_communication/
 
 All scenario generation and environment resets accept explicit seeds. A fixed seed produces
 the same scenario layout and initial observation.
+
+Rollout collection saves complete trajectories as compressed NumPy archives and writes a
+`run_manifest.json` containing the seed, configuration, Python/platform information,
+dependency versions, Git commit when available, observation shape, and action mapping.
+
+## Google Colab
+
+Open `notebooks/phase0_3_colab_setup.ipynb` in Colab. The notebook can clone this repository,
+install the pinned HighwayEnv stack, run the tests, execute the smoke test, and collect small
+seeded Phase 3 trajectories. It uses headless rendering settings and does not require a GPU.
+
+For longer work, keep active code and temporary rollout files under `/content` and copy final
+manifests, checkpoints, and results to Google Drive.
