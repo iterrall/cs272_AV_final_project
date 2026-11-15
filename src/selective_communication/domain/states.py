@@ -1,8 +1,9 @@
-"""Physical-state and scenario value objects."""
+"""Physical-state, scenario, and hidden-state value objects."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Any
 
-from .enums import ConflictRole, ConflictType
+from .enums import ConflictRole, ConflictType, TrafficDensity
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +16,7 @@ class VehicleState:
     speed: float
     is_ego: bool = False
     conflict_type: ConflictType | None = None
+    target_lane_index: int | None = None
 
     def __post_init__(self) -> None:
         if not self.vehicle_id:
@@ -35,6 +37,8 @@ class ScenarioActor:
     speed: float
     is_conflict_vehicle: bool = False
     conflict_type: ConflictType | None = None
+    target_lane_index: int | None = None
+    behavior_name: str = "background"
 
     def to_vehicle_state(self) -> VehicleState:
         return VehicleState(
@@ -43,6 +47,7 @@ class ScenarioActor:
             longitudinal_position=self.longitudinal_position,
             speed=self.speed,
             conflict_type=self.conflict_type,
+            target_lane_index=self.target_lane_index,
         )
 
 
@@ -57,6 +62,7 @@ class ScenarioLayout:
     target_distance: float
     relative_speed: float
     background_vehicle_count: int
+    traffic_density: TrafficDensity = TrafficDensity.LOW
 
     def __post_init__(self) -> None:
         if self.conflict_type is ConflictType.NO_CONFLICT:
@@ -73,3 +79,35 @@ class ScenarioLayout:
     @property
     def conflict_vehicle(self) -> ScenarioActor:
         return next(actor for actor in self.actors if actor.is_conflict_vehicle)
+
+
+@dataclass(frozen=True, slots=True)
+class HiddenState:
+    """Complete simulator state reserved for debugging and oracle evaluation."""
+
+    episode_seed: int
+    step: int
+    conflict_type: ConflictType
+    conflict_role: ConflictRole
+    target_lane_index: int
+    target_distance: float
+    relative_speed: float
+    background_vehicle_count: int
+    vehicles: tuple[VehicleState, ...]
+
+    def to_mapping(self) -> dict[str, Any]:
+        """Return a JSON-compatible representation for debug artifacts."""
+
+        values = asdict(self)
+        values["conflict_type"] = self.conflict_type.value
+        values["conflict_role"] = self.conflict_role.value
+        values["vehicles"] = [
+            {
+                **asdict(vehicle),
+                "conflict_type": (
+                    vehicle.conflict_type.value if vehicle.conflict_type is not None else None
+                ),
+            }
+            for vehicle in self.vehicles
+        ]
+        return values

@@ -13,6 +13,10 @@
   "vehicle_length": 5.0,
   "lane_width": 4.0,
   "lane_change_duration_seconds": 2.0,
+  "safe_gap_threshold": 8.0,
+  "ttc_threshold_seconds": 2.0,
+  "closing_gap_min_relative_speed": 1.0,
+  "maximum_behavior_acceleration": 3.0,
   "conflict_types": [
     "closing_gap",
     "incoming_merge"

@@ -39,3 +39,21 @@ class LocalObservation:
             ],
             dtype=np.float32,
         )
+
+    @classmethod
+    def from_array(cls, values: np.ndarray) -> "LocalObservation":
+        """Reconstruct a local observation from its policy-facing vector."""
+
+        array = np.asarray(values, dtype=np.float32)
+        if array.shape != (8,):
+            raise ValueError(f"Expected an observation with shape (8,), got {array.shape}")
+        return cls(
+            ego_speed=float(array[0]),
+            ego_lane_index=int(round(float(array[1]))),
+            target_lane_index=int(round(float(array[2]))),
+            target_front_distance=float(array[3]),
+            target_front_relative_speed=float(array[4]),
+            target_rear_distance=float(array[5]),
+            target_rear_relative_speed=float(array[6]),
+            background_vehicle_count=int(round(float(array[7]))),
+        )

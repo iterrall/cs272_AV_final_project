@@ -1,4 +1,4 @@
-"""Collect reproducible Phase 3 trajectories for future world-model training."""
+"""Collect reproducible trajectories for baseline and future world-model training."""
 
 from __future__ import annotations
 

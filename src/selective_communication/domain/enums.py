@@ -18,6 +18,14 @@ class ConflictRole(StrEnum):
     REAR = "rear"
 
 
+class TrafficDensity(StrEnum):
+    """Named background-traffic levels used by scenario requests."""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
 class DistanceBin(IntEnum):
     """Coarse distance category used by compact messages."""
 

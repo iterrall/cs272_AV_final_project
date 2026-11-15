@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.enums import ConflictRole, ConflictType
+from selective_communication.domain.enums import ConflictRole, ConflictType, TrafficDensity
 from selective_communication.domain.states import ScenarioActor, ScenarioLayout
 
 
@@ -18,6 +18,7 @@ class ScenarioRequest:
     target_distance: float | None = None
     relative_speed: float | None = None
     background_vehicle_count: int | None = None
+    traffic_density: TrafficDensity | str | None = None
 
 
 class ScenarioGenerator:
@@ -55,7 +56,14 @@ class ScenarioGenerator:
             if request.background_vehicle_count is not None
             else int(rng.choice(self.config.background_vehicle_counts))
         )
+        density, background_count = self._resolve_traffic_density(
+            request,
+            background_count,
+        )
         self._validate_override_values(target_distance, background_count)
+
+        if conflict_type is ConflictType.CLOSING_GAP and conflict_role is not ConflictRole.REAR:
+            raise ValueError("closing_gap scenarios require a rear conflict vehicle")
 
         ego_position = self.config.ego_initial_position
         conflict_position = (
@@ -64,6 +72,15 @@ class ScenarioGenerator:
             else ego_position - target_distance
         )
         conflict_speed = max(0.0, self.config.ego_speed + relative_speed)
+
+        if conflict_type is ConflictType.INCOMING_MERGE:
+            conflict_lane_index = 1 - self.config.target_lane_index
+            conflict_target_lane_index: int | None = self.config.target_lane_index
+            behavior_name = "incoming_merge"
+        else:
+            conflict_lane_index = self.config.target_lane_index
+            conflict_target_lane_index = None
+            behavior_name = "closing_gap"
 
         actors = [
             ScenarioActor(
@@ -74,11 +91,13 @@ class ScenarioGenerator:
             ),
             ScenarioActor(
                 vehicle_id="conflict",
-                lane_index=self.config.target_lane_index,
+                lane_index=conflict_lane_index,
                 longitudinal_position=conflict_position,
                 speed=conflict_speed,
                 is_conflict_vehicle=True,
                 conflict_type=conflict_type,
+                target_lane_index=conflict_target_lane_index,
+                behavior_name=behavior_name,
             ),
         ]
 
@@ -91,6 +110,7 @@ class ScenarioGenerator:
             target_distance=target_distance,
             relative_speed=relative_speed,
             background_vehicle_count=background_count,
+            traffic_density=density,
         )
 
     def _choose_conflict_type(
@@ -115,6 +135,43 @@ class ScenarioGenerator:
         if background_count not in self.config.background_vehicle_counts:
             raise ValueError("background_vehicle_count is not an allowed density")
 
+    def _resolve_traffic_density(
+        self,
+        request: ScenarioRequest,
+        background_count: int,
+    ) -> tuple[TrafficDensity, int]:
+        """Resolve a named density into the configured exact vehicle count."""
+
+        if request.traffic_density is not None:
+            try:
+                density = TrafficDensity(request.traffic_density)
+            except ValueError as error:
+                raise ValueError("traffic_density must be low, medium, or high") from error
+            density_count = self._count_for_density(density)
+            if request.background_vehicle_count is not None and background_count != density_count:
+                raise ValueError("traffic_density conflicts with background_vehicle_count")
+            return density, density_count
+
+        return self._density_for_count(background_count), background_count
+
+    def _count_for_density(self, density: TrafficDensity) -> int:
+        counts = self.config.background_vehicle_counts
+        index = {
+            TrafficDensity.LOW: 0,
+            TrafficDensity.MEDIUM: min(1, len(counts) - 1),
+            TrafficDensity.HIGH: len(counts) - 1,
+        }[density]
+        return int(counts[index])
+
+    def _density_for_count(self, count: int) -> TrafficDensity:
+        for density in TrafficDensity:
+            if count == self._count_for_density(density):
+                return density
+        # The caller validates the count immediately after resolving the name.
+        # Returning the nearest semantic bucket keeps its eventual validation
+        # error focused on the invalid configured count.
+        return TrafficDensity.HIGH
+
     def _background_actors(
         self,
         count: int,
@@ -133,6 +190,7 @@ class ScenarioGenerator:
                     lane_index=lane_index,
                     longitudinal_position=ego_position + offset,
                     speed=max(0.0, self.config.ego_speed + float(rng.uniform(-3.0, 3.0))),
+                    behavior_name="background",
                 )
             )
         return actors

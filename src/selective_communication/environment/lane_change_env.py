@@ -15,20 +15,30 @@ from highway_env.vehicle.kinematics import Vehicle
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction
 from selective_communication.domain.observations import LocalObservation
-from selective_communication.domain.states import ScenarioLayout
+from selective_communication.domain.states import (
+    HiddenState,
+    ScenarioActor,
+    ScenarioLayout,
+    VehicleState,
+)
 from selective_communication.environment.observation import ProjectObservation
+from selective_communication.environment.safety_checker import SafetyChecker, SafetyStatus
 from selective_communication.environment.scenario_generator import (
     ScenarioGenerator,
     ScenarioRequest,
 )
+from selective_communication.environment.vehicle_behaviors import (
+    NeighborBehavior,
+    behavior_for_actor,
+)
 
 
 class LaneChangeEnv(AbstractEnv):
-    """A small two-lane environment for testing the project foundation.
+    """A small two-lane environment for controlled driving-only experiments.
 
-    This class intentionally implements only physical state and driving actions.
-    Request actions, partial-observation masking, communication cost, and learned
-    policies are later layers and are not mixed into this foundation environment.
+    The environment simulates physical actors and neighbor strategies, while the
+    policy-facing observation intentionally omits conflict intent. Communication,
+    learned world models, and request policies are separate later layers.
     """
 
     ACTIONS = tuple(DrivingAction)
@@ -63,13 +73,20 @@ class LaneChangeEnv(AbstractEnv):
         *,
         scenario_request: ScenarioRequest | None = None,
         render_mode: str | None = None,
+        debug: bool = False,
     ) -> None:
         self.project_config = config or EnvironmentConfig()
         self.scenario_request = scenario_request
+        self.debug = debug
         self.scenario_generator = ScenarioGenerator(self.project_config)
         self.current_layout: ScenarioLayout | None = None
         self._last_observation: LocalObservation | None = None
         self._elapsed_steps = 0
+        self._episode_seed: int | None = None
+        self._lane_change_attempted = False
+        self._behaviors: dict[str, NeighborBehavior] = {}
+        self._safety_checker = SafetyChecker(self.project_config)
+        self._last_safety_status: SafetyStatus | None = None
 
         highway_config = self.default_config()
         highway_config.update(
@@ -110,7 +127,7 @@ class LaneChangeEnv(AbstractEnv):
                     100.0,
                     self.project_config.road_length,
                     100.0,
-                    20.0,
+                    float(max(self.project_config.background_vehicle_counts)),
                 ],
                 dtype=np.float32,
             ),
@@ -143,7 +160,7 @@ class LaneChangeEnv(AbstractEnv):
                     100.0,
                     self.project_config.road_length,
                     100.0,
-                    20.0,
+                    float(max(self.project_config.background_vehicle_counts)),
                 ],
                 dtype=np.float32,
             ),
@@ -154,13 +171,18 @@ class LaneChangeEnv(AbstractEnv):
         """Create the road and deterministic actors for the current episode."""
 
         self._elapsed_steps = 0
+        self._lane_change_attempted = False
+        self._behaviors = {}
+        self._last_safety_status = None
         episode_seed = self.np_random.integers(0, 2**32 - 1, dtype=np.uint32).item()
+        self._episode_seed = int(episode_seed)
         self.current_layout = self.scenario_generator.generate(
             self.scenario_request,
-            seed=int(episode_seed),
+            seed=self._episode_seed,
         )
         self._create_road()
         self._create_vehicles(self.current_layout)
+        self._last_safety_status = self._evaluate_safety()
 
     def _create_road(self) -> None:
         network = RoadNetwork()
@@ -186,7 +208,11 @@ class LaneChangeEnv(AbstractEnv):
         self.controlled_vehicles = []
         for actor in layout.actors:
             lane = self.road.network.get_lane(("start", "end", actor.lane_index))
-            vehicle_class = ControlledVehicle if actor.vehicle_id == "ego" else Vehicle
+            vehicle_class = (
+                ControlledVehicle
+                if actor.vehicle_id == "ego" or actor.behavior_name == "incoming_merge"
+                else Vehicle
+            )
             vehicle = vehicle_class.make_on_lane(
                 self.road,
                 (
@@ -198,6 +224,7 @@ class LaneChangeEnv(AbstractEnv):
                 speed=actor.speed,
             )
             vehicle.vehicle_id = actor.vehicle_id
+            self.road.vehicles.append(vehicle)
             if actor.vehicle_id == "ego":
                 self.controlled_vehicles.append(vehicle)
                 self.vehicle = vehicle
@@ -206,6 +233,30 @@ class LaneChangeEnv(AbstractEnv):
                 # development; it makes malformed network layouts fail loudly.
                 if lane is None:
                     raise RuntimeError("Generated lane was not found")
+            behavior = behavior_for_actor(actor, self.project_config)
+            behavior.configure_vehicle(vehicle, actor)
+            self._behaviors[actor.vehicle_id] = behavior
+
+    def _simulate(self, action: Any | None = None) -> None:
+        """Advance the world while applying each neighbor strategy per frame."""
+
+        del action
+        frames = int(self.config["simulation_frequency"] // self.config["policy_frequency"])
+        dt = 1 / self.config["simulation_frequency"]
+        for frame in range(frames):
+            for vehicle in self.road.vehicles:
+                if vehicle is self.vehicle:
+                    continue
+                behavior = self._behaviors.get(getattr(vehicle, "vehicle_id", ""))
+                if behavior is not None:
+                    behavior.before_step(vehicle, self.vehicle, dt)
+
+            self.road.act()
+            self.road.step(dt)
+            self.steps += 1
+            if frame < frames - 1:
+                self._automatic_rendering()
+        self.enable_auto_render = False
 
     def step(self, action: int):
         """Advance vehicles using project action semantics.
@@ -222,6 +273,8 @@ class LaneChangeEnv(AbstractEnv):
             raise ValueError(f"Invalid driving action: {action}")
         self._elapsed_steps += 1
         project_action = DrivingAction(int(action))
+        if project_action is DrivingAction.CHANGE_LANE:
+            self._lane_change_attempted = True
         self.vehicle.act(self._translate_action(project_action))
         self.time += 1 / self.config["policy_frequency"]
         self._simulate(action=None)
@@ -229,6 +282,7 @@ class LaneChangeEnv(AbstractEnv):
         reward = float(self._reward(project_action))
         terminated = bool(self._is_terminated())
         truncated = bool(self._is_truncated())
+        self._last_safety_status = self._evaluate_safety()
         info = self._info(observation, project_action)
         return observation, reward, terminated, truncated, info
 
@@ -267,14 +321,84 @@ class LaneChangeEnv(AbstractEnv):
         return self._elapsed_steps >= max_steps
 
     def _info(self, obs: np.ndarray, action: int | None = None) -> dict[str, Any]:
-        """Return inspectable development metadata."""
+        """Return policy-safe public metadata without hidden simulator state."""
 
-        return {
+        del obs
+        safety = self._last_safety_status or self._evaluate_safety()
+        info: dict[str, Any] = {
             "elapsed_steps": self._elapsed_steps,
-            "scenario": self.current_layout,
             "action": None if action is None else DrivingAction(int(action)),
             "collision": bool(self.vehicle and self.vehicle.crashed),
+            "target_lane_index": self.project_config.target_lane_index,
+            "background_vehicle_count": (
+                self.current_layout.background_vehicle_count if self.current_layout else 0
+            ),
+            "minimum_gap": safety.minimum_gap,
+            "minimum_ttc": safety.minimum_ttc,
+            "gap_violation": safety.gap_violation,
+            "ttc_violation": safety.ttc_violation,
+            "lane_change_completed": safety.lane_change_completed,
+            "safe_lane_change": safety.safe_lane_change,
         }
+        return info
+
+    def debug_hidden_state(self) -> HiddenState:
+        """Return complete simulator state only for explicit debug/oracle use."""
+
+        if not self.debug:
+            raise RuntimeError(
+                "Hidden state is disabled; construct LaneChangeEnv(debug=True) for debugging"
+            )
+        if self.current_layout is None or self.vehicle is None or self.road is None:
+            raise RuntimeError("Environment has not been reset")
+
+        actors = {actor.vehicle_id: actor for actor in self.current_layout.actors}
+        vehicles = tuple(
+            self._vehicle_state(vehicle, actors.get(getattr(vehicle, "vehicle_id", "")))
+            for vehicle in self.road.vehicles
+        )
+        return HiddenState(
+            episode_seed=self._episode_seed if self._episode_seed is not None else -1,
+            step=self._elapsed_steps,
+            conflict_type=self.current_layout.conflict_type,
+            conflict_role=self.current_layout.conflict_role,
+            target_lane_index=self.current_layout.target_lane_index,
+            target_distance=self.current_layout.target_distance,
+            relative_speed=self.current_layout.relative_speed,
+            background_vehicle_count=self.current_layout.background_vehicle_count,
+            vehicles=vehicles,
+        )
+
+    def _evaluate_safety(self) -> SafetyStatus:
+        if self.vehicle is None or self.road is None:
+            return SafetyStatus(
+                collision=False,
+                minimum_gap=float("inf"),
+                minimum_ttc=float("inf"),
+                gap_violation=False,
+                ttc_violation=False,
+                lane_change_completed=False,
+                safe_lane_change=False,
+            )
+        return self._safety_checker.evaluate_vehicles(
+            self.vehicle,
+            (vehicle for vehicle in self.road.vehicles if vehicle is not self.vehicle),
+            target_lane_index=self.project_config.target_lane_index,
+            lane_change_attempted=self._lane_change_attempted,
+        )
+
+    @staticmethod
+    def _vehicle_state(vehicle: Any, actor: ScenarioActor | None) -> VehicleState:
+        lane_index = int(vehicle.lane_index[2])
+        return VehicleState(
+            vehicle_id=str(getattr(vehicle, "vehicle_id", "vehicle")),
+            lane_index=lane_index,
+            longitudinal_position=float(vehicle.position[0]),
+            speed=float(vehicle.speed),
+            is_ego=str(getattr(vehicle, "vehicle_id", "")) == "ego",
+            conflict_type=actor.conflict_type if actor is not None else None,
+            target_lane_index=actor.target_lane_index if actor is not None else None,
+        )
 
     def observe(self) -> np.ndarray:
         """Return the stable project-owned local observation vector."""

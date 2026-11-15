@@ -1,4 +1,4 @@
-"""Seeded episode and transition collection for Phase 3."""
+"""Seeded episode and transition collection for baselines and later learning."""
 
 from __future__ import annotations
 
@@ -12,6 +12,12 @@ from selective_communication.domain.transitions import EpisodeTrajectory
 from .lane_change_env import LaneChangeEnv
 
 Policy = Callable[[np.ndarray, dict[str, Any], np.random.Generator], int]
+
+_POLICY_INFO_KEYS = (
+    "elapsed_steps",
+    "target_lane_index",
+    "background_vehicle_count",
+)
 
 
 def random_policy(
@@ -28,17 +34,18 @@ def random_policy(
 
 
 def _scenario_metadata(info: dict[str, Any]) -> dict[str, Any]:
-    scenario = info.get("scenario")
-    if scenario is None:
-        return {}
+    """Keep only public metadata in trajectories collected by learned policies."""
+
     return {
-        "conflict_type": scenario.conflict_type.value,
-        "conflict_role": scenario.conflict_role.value,
-        "target_lane_index": scenario.target_lane_index,
-        "target_distance": scenario.target_distance,
-        "relative_speed": scenario.relative_speed,
-        "background_vehicle_count": scenario.background_vehicle_count,
+        "target_lane_index": info.get("target_lane_index"),
+        "background_vehicle_count": info.get("background_vehicle_count"),
     }
+
+
+def _policy_info(info: dict[str, Any]) -> dict[str, Any]:
+    """Pass only public context to a policy, even in a debug-enabled env."""
+
+    return {key: info[key] for key in _POLICY_INFO_KEYS if key in info}
 
 
 def collect_episode(
@@ -65,12 +72,12 @@ def collect_episode(
         if policy is None:
             action = random_policy(
                 observation,
-                info,
+                _policy_info(info),
                 rng,
                 action_count=env.action_space.n,
             )
         else:
-            action = int(policy(observation, info, rng))
+            action = int(policy(observation, _policy_info(info), rng))
         if not env.action_space.contains(action):
             raise ValueError(f"Policy produced invalid action: {action}")
 

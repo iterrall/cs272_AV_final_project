@@ -20,6 +20,7 @@ def _make_env() -> LaneChangeEnv:
             relative_speed=2.0,
             background_vehicle_count=0,
         ),
+        debug=True,
     )
 
 
@@ -28,7 +29,9 @@ def test_environment_reset_and_step_follow_gymnasium_api() -> None:
     try:
         observation, info = env.reset(seed=42)
         assert env.observation_space.contains(observation)
-        assert "scenario" in info
+        assert "scenario" not in info
+        assert "debug_hidden_state" not in info
+        assert env.debug_hidden_state().conflict_type is ConflictType.CLOSING_GAP
 
         next_observation, reward, terminated, truncated, step_info = env.step(
             DrivingAction.KEEP_SPEED
@@ -59,7 +62,10 @@ def test_environment_reset_is_reproducible() -> None:
         second_observation, second_info = second_env.reset(seed=10)
 
         np.testing.assert_array_equal(first_observation, second_observation)
-        assert first_info["scenario"] == second_info["scenario"]
+        first_public_info = {key: value for key, value in first_info.items() if key != "action"}
+        second_public_info = {key: value for key, value in second_info.items() if key != "action"}
+        assert first_public_info == second_public_info
+        assert first_env.debug_hidden_state() == second_env.debug_hidden_state()
     finally:
         first_env.close()
         second_env.close()
@@ -82,8 +88,9 @@ def test_environment_truncates_at_configured_duration() -> None:
 def test_scenario_contains_requested_actors() -> None:
     env = _make_env()
     try:
-        _, info = env.reset(seed=2)
-        layout = info["scenario"]
+        env.reset(seed=2)
+        layout = env.current_layout
+        assert layout is not None
         assert layout.conflict_type is ConflictType.CLOSING_GAP
         assert layout.conflict_role is ConflictRole.REAR
         assert layout.background_vehicle_count == 0

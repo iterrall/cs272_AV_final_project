@@ -11,7 +11,7 @@ def run_smoke_test(steps: int = 5, seed: int = 7) -> int:
     env = LaneChangeEnv()
     try:
         observation, info = env.reset(seed=seed)
-        print(f"reset: shape={observation.shape}, scenario={info['scenario']}")
+        print(f"reset: shape={observation.shape} target_lane={info['target_lane_index']}")
         for step_index in range(steps):
             action = env.action_space.sample()
             observation, reward, terminated, truncated, info = env.step(action)

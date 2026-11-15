@@ -3,7 +3,7 @@
 import pytest
 
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.enums import ConflictRole, ConflictType
+from selective_communication.domain.enums import ConflictRole, ConflictType, TrafficDensity
 from selective_communication.environment.scenario_generator import (
     ScenarioGenerator,
     ScenarioRequest,
@@ -69,3 +69,81 @@ def test_generator_rejects_unknown_background_density() -> None:
 
     with pytest.raises(ValueError, match="background_vehicle_count"):
         generator.generate(ScenarioRequest(background_vehicle_count=1), seed=3)
+
+
+@pytest.mark.parametrize(
+    ("density", "expected_count"),
+    [
+        (TrafficDensity.LOW, 0),
+        (TrafficDensity.MEDIUM, 2),
+        (TrafficDensity.HIGH, 4),
+    ],
+)
+def test_named_traffic_density_maps_to_exact_configured_count(
+    density: TrafficDensity,
+    expected_count: int,
+) -> None:
+    generator = ScenarioGenerator(EnvironmentConfig())
+
+    layout = generator.generate(
+        ScenarioRequest(traffic_density=density),
+        seed=5,
+    )
+
+    assert layout.traffic_density is density
+    assert layout.background_vehicle_count == expected_count
+    assert len(layout.actors) == expected_count + 2
+
+
+def test_incoming_merge_starts_outside_target_lane_and_has_target_lane() -> None:
+    generator = ScenarioGenerator(EnvironmentConfig())
+
+    layout = generator.generate(
+        ScenarioRequest(
+            conflict_type=ConflictType.INCOMING_MERGE,
+            conflict_role=ConflictRole.FRONT,
+            target_distance=18.0,
+            relative_speed=-2.0,
+            traffic_density=TrafficDensity.LOW,
+        ),
+        seed=6,
+    )
+
+    assert layout.conflict_vehicle.lane_index != layout.target_lane_index
+    assert layout.conflict_vehicle.target_lane_index == layout.target_lane_index
+    assert layout.conflict_vehicle.behavior_name == "incoming_merge"
+    assert layout.conflict_vehicle.longitudinal_position == pytest.approx(118.0)
+    assert layout.conflict_vehicle.speed == pytest.approx(18.0)
+
+
+def test_closing_gap_is_rear_and_uses_closing_behavior() -> None:
+    generator = ScenarioGenerator(EnvironmentConfig())
+
+    layout = generator.generate(
+        ScenarioRequest(
+            conflict_type=ConflictType.CLOSING_GAP,
+            target_distance=12.0,
+            relative_speed=3.0,
+            traffic_density=TrafficDensity.LOW,
+        ),
+        seed=7,
+    )
+
+    assert layout.conflict_role is ConflictRole.REAR
+    assert layout.conflict_vehicle.lane_index == layout.target_lane_index
+    assert layout.conflict_vehicle.behavior_name == "closing_gap"
+    assert layout.conflict_vehicle.longitudinal_position == pytest.approx(88.0)
+    assert layout.conflict_vehicle.speed == pytest.approx(23.0)
+
+
+def test_closing_gap_rejects_front_role() -> None:
+    generator = ScenarioGenerator(EnvironmentConfig())
+
+    with pytest.raises(ValueError, match="rear conflict"):
+        generator.generate(
+            ScenarioRequest(
+                conflict_type=ConflictType.CLOSING_GAP,
+                conflict_role=ConflictRole.FRONT,
+            ),
+            seed=8,
+        )
