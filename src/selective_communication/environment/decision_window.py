@@ -1,0 +1,116 @@
+"""The request, planner, transition, and metric ordering for one decision step."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from selective_communication.agents.interfaces import DrivingPlanner
+from selective_communication.domain.actions import DrivingAction, RequestAction
+from selective_communication.domain.metrics import EpisodeMetrics, StepMetrics
+from selective_communication.environment.communication_channel import (
+    CommunicationChannel,
+    CommunicationResult,
+)
+from selective_communication.environment.lane_change_env import LaneChangeEnv
+from selective_communication.environment.reward_calculator import RewardCalculator
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionResult:
+    """Full public result of one communication-and-driving decision window."""
+
+    observation: np.ndarray
+    next_observation: np.ndarray
+    request: CommunicationResult
+    driving_action: DrivingAction
+    physical_reward: float
+    driving_reward: float
+    net_reward: float
+    terminated: bool
+    truncated: bool
+    info: dict[str, Any]
+    metrics: StepMetrics
+
+
+class DecisionCoordinator:
+    """Compose a communication channel, planner, environment, and reward model."""
+
+    def __init__(
+        self,
+        env: LaneChangeEnv,
+        channel: CommunicationChannel,
+        planner: DrivingPlanner,
+        reward_calculator: RewardCalculator,
+    ) -> None:
+        self.env = env
+        self.channel = channel
+        self.planner = planner
+        self.reward_calculator = reward_calculator
+        self.episode_metrics = EpisodeMetrics()
+
+    def step(self, request_action: RequestAction | int) -> DecisionResult:
+        """Execute the required order and rerun the planner after the reply."""
+
+        observation = np.asarray(self.env.observe(), dtype=np.float32).copy()
+        self.channel.begin_decision_window()
+        request = self.channel.request(request_action)
+        driving_action = self.planner.plan(observation, request.message)
+        try:
+            driving_action = DrivingAction(int(driving_action))
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"Planner produced an invalid driving action: {driving_action}"
+            ) from error
+
+        next_observation, physical_reward, terminated, truncated, info = self.env.step(
+            driving_action
+        )
+        breakdown = self.reward_calculator.calculate(
+            progress_reward=physical_reward,
+            info=info,
+            communication_cost=request.cost,
+        )
+        metrics = StepMetrics(
+            collision=bool(info["collision"]),
+            safe_lane_change=bool(info["safe_lane_change"]),
+            task_success=bool(info["safe_lane_change"]),
+            ttc_violation=bool(info["ttc_violation"]),
+            gap_violation=bool(info["gap_violation"]),
+            minimum_gap=float(info["minimum_gap"]),
+            minimum_ttc=float(info["minimum_ttc"]),
+            request_action=request.request_action,
+            message=request.message,
+            transmitted_bits=request.transmitted_bits,
+            driving_reward=breakdown.driving_reward,
+            communication_cost=breakdown.communication_cost,
+            net_reward=breakdown.net_reward,
+        )
+        public_info = dict(info)
+        public_info.update(
+            {
+                "request_action": request.request_action,
+                "message": request.message,
+                "message_bits": request.message.encode(),
+                "transmitted_bits": request.transmitted_bits,
+                "communication_cost": request.cost,
+                "driving_reward": breakdown.driving_reward,
+                "net_reward": breakdown.net_reward,
+            }
+        )
+        self.episode_metrics.add(metrics)
+        return DecisionResult(
+            observation=observation,
+            next_observation=np.asarray(next_observation, dtype=np.float32).copy(),
+            request=request,
+            driving_action=driving_action,
+            physical_reward=float(physical_reward),
+            driving_reward=breakdown.driving_reward,
+            net_reward=breakdown.net_reward,
+            terminated=bool(terminated),
+            truncated=bool(truncated),
+            info=public_info,
+            metrics=metrics,
+        )

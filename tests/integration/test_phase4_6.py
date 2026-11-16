@@ -1,5 +1,7 @@
 """Integration tests for neighbor dynamics and the partial-observation boundary."""
 
+from types import SimpleNamespace
+
 import numpy as np
 
 from selective_communication.config.schemas import EnvironmentConfig
@@ -8,6 +10,7 @@ from selective_communication.domain.enums import ConflictRole, ConflictType
 from selective_communication.domain.observations import LocalObservation
 from selective_communication.domain.states import HiddenState
 from selective_communication.environment.lane_change_env import LaneChangeEnv
+from selective_communication.environment.observation_builder import ObservationBuilder
 from selective_communication.environment.rollouts import collect_episode
 from selective_communication.environment.scenario_generator import ScenarioRequest
 
@@ -161,3 +164,28 @@ def test_hidden_state_is_not_available_to_a_normal_policy() -> None:
         assert env.debug_hidden_state().conflict_type is ConflictType.CLOSING_GAP
     finally:
         env.close()
+
+
+def test_observation_builder_exposes_kinematics_but_not_intent_labels() -> None:
+    config = EnvironmentConfig()
+    ego = SimpleNamespace(
+        lane_index=("start", "end", 0),
+        position=np.asarray([100.0, 0.0]),
+        speed=20.0,
+    )
+    target_vehicle = SimpleNamespace(
+        lane_index=("start", "end", 1),
+        position=np.asarray([125.0, 4.0]),
+        speed=18.0,
+    )
+
+    observation = ObservationBuilder(config).build(
+        ego,
+        [ego, target_vehicle],
+        background_vehicle_count=0,
+    )
+
+    assert observation.target_front_distance == 25.0
+    assert observation.target_front_relative_speed == -2.0
+    assert not hasattr(observation, "conflict_type")
+    assert not hasattr(observation, "intent_label")

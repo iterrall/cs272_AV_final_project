@@ -8,7 +8,7 @@ from selective_communication.domain.enums import ConflictType
 
 @dataclass(frozen=True, slots=True)
 class EnvironmentConfig:
-    """Configuration for the controlled Phase 0–6 environment."""
+    """Configuration for the controlled Phase 0–9 environment."""
 
     lanes_count: int = 2
     road_length: float = 500.0
@@ -28,6 +28,11 @@ class EnvironmentConfig:
     ttc_threshold_seconds: float = 2.0
     closing_gap_min_relative_speed: float = 1.0
     maximum_behavior_acceleration: float = 3.0
+    communication_cost: float = 0.05
+    lane_change_success_reward: float = 1.0
+    collision_penalty: float = 2.0
+    ttc_violation_penalty: float = 0.25
+    gap_violation_penalty: float = 0.1
     conflict_types: tuple[ConflictType, ...] = (
         ConflictType.CLOSING_GAP,
         ConflictType.INCOMING_MERGE,
@@ -64,6 +69,15 @@ class EnvironmentConfig:
             raise ValueError("closing_gap_min_relative_speed must be non-negative")
         if self.maximum_behavior_acceleration <= 0:
             raise ValueError("maximum_behavior_acceleration must be positive")
+        if self.communication_cost < 0:
+            raise ValueError("communication_cost must be non-negative")
+        if (
+            self.lane_change_success_reward < 0
+            or self.collision_penalty < 0
+            or self.ttc_violation_penalty < 0
+            or self.gap_violation_penalty < 0
+        ):
+            raise ValueError("reward magnitudes must be non-negative")
         if not self.conflict_types:
             raise ValueError("At least one conflict type is required")
         if ConflictType.NO_CONFLICT in self.conflict_types:

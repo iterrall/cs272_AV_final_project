@@ -1,6 +1,6 @@
 # Selective Vehicle-to-Vehicle Communication
 
-Phase 0–6 implementation for the CS 272 reinforcement-learning final project.
+Phase 0–9 implementation for the CS 272 reinforcement-learning final project.
 
 The current prototype provides:
 
@@ -12,6 +12,9 @@ The current prototype provides:
 - deterministic neighbor-behavior strategies and driving-only safety metrics;
 - a pre-communication heuristic driving policy; and
 - a policy-safe local observation boundary with an explicit debug/oracle state accessor;
+- a budgeted front/rear communication channel with six-bit semantic messages;
+- separated reward components and episode safety/communication metrics; and
+- a deterministic free-oracle experiment that must demonstrate an information gap before learning;
 - a smoke-test CLI; and
 - unit and integration tests for scenario properties, driving behavior, safety outcomes,
   and partial observability.
@@ -38,9 +41,9 @@ python -m selective_communication.cli.smoke_test
 
 ## Current scope
 
-The current implementation stops before request policies, learned world models, model-based
-planning, and RL training. Those components should be added after the controlled
-driving-only environment and observation-boundary tests pass.
+The current implementation stops before the baseline request-policy suite, learned world
+models, model-based planning, and RL training. Those components should be added only after
+the free-oracle experiment demonstrates a measurable safety gap.
 
 The physical environment uses structured kinematic observations and a small project-owned
 driving action enum. HighwayEnv-specific action IDs are isolated inside the environment
@@ -51,7 +54,12 @@ role, target distance, relative speed, and behavior strategy remain in `HiddenSt
 are never passed to a normal policy by `collect_episode`. Construct `LaneChangeEnv(debug=True)`
 only for development or oracle evaluation, then call `debug_hidden_state()` explicitly.
 
-## Phase 4–6 examples
+The communication protocol uses one semantic six-bit message: two bits each for conflict
+type, distance bin, and gap trend. A reserved conflict code represents `UNKNOWN_MESSAGE`,
+so it cannot be confused with a known `NO_CONFLICT` reply. The `CommunicationChannel`
+enforces one request per decision window and charges the configured cost exactly once.
+
+## Phase 4–9 examples
 
 Generate exact controlled scenarios:
 
@@ -90,6 +98,49 @@ trajectory = collect_episode(
 The safety fields in `info` are evaluation metrics. They are not included in the stable
 observation vector used by the policy.
 
+Run the communication-and-planning decision order:
+
+```python
+from selective_communication.agents.driving import HeuristicDrivingPlanner
+from selective_communication.domain.actions import RequestAction
+from selective_communication.environment.decision_window import DecisionCoordinator
+from selective_communication.environment.reward_calculator import RewardCalculator
+
+env = LaneChangeEnv(config)
+env.reset(seed=123)
+coordinator = DecisionCoordinator(
+    env=env,
+    channel=env.create_communication_channel(),
+    planner=HeuristicDrivingPlanner(),
+    reward_calculator=RewardCalculator(config),
+)
+result = coordinator.step(RequestAction.ASK_REAR)
+print(result.request.message, result.net_reward, result.metrics.to_mapping())
+env.close()
+```
+
+Run the required free-oracle gate:
+
+```python
+from selective_communication.domain.enums import ConflictRole, ConflictType
+from selective_communication.environment.scenario_generator import ScenarioRequest
+from selective_communication.evaluation import run_oracle_experiment
+
+comparison = run_oracle_experiment(
+    config,
+    seed=22,
+    scenario_request=ScenarioRequest(
+        conflict_type=ConflictType.CLOSING_GAP,
+        conflict_role=ConflictRole.REAR,
+        target_distance=5.0,
+        relative_speed=0.0,
+        background_vehicle_count=0,
+    ),
+    max_steps=1,
+)
+assert comparison.oracle_improves_safety
+```
+
 ## Package layout
 
 ```text
@@ -116,9 +167,12 @@ setup. It can clone this repository, install the pinned HighwayEnv stack, run th
 execute the smoke test, and collect small seeded trajectories. The same setup cells can be
 used before running the Phase 4–6 validation notebook.
 
-Open `notebooks/phase4_6_colab_validation.ipynb` to run the full suite, inspect named
-scenario densities, collect heuristic driving rollouts, and verify that hidden state is
-available only through the explicit debug/oracle path.
+Open `notebooks/phase4_6_colab_validation.ipynb` to run the Phase 0–6 suite. The Phase 7–9
+validation notebook runs message encoding, request limits, reward arithmetic, decision
+ordering, and the free-oracle gate.
+
+Open `notebooks/phase6_9_colab_validation.ipynb` after the reconnect/setup section to run
+those Phase 6–9 checks in order.
 
 For longer work, keep active code and temporary rollout files under `/content` and copy final
 manifests, checkpoints, and results to Google Drive.

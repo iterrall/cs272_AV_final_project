@@ -13,7 +13,9 @@ from highway_env.vehicle.controller import ControlledVehicle
 from highway_env.vehicle.kinematics import Vehicle
 
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.actions import DrivingAction
+from selective_communication.domain.actions import DrivingAction, RequestAction
+from selective_communication.domain.enums import ConflictRole, DistanceBin, GapTrend
+from selective_communication.domain.messages import Message
 from selective_communication.domain.observations import LocalObservation
 from selective_communication.domain.states import (
     HiddenState,
@@ -21,7 +23,12 @@ from selective_communication.domain.states import (
     ScenarioLayout,
     VehicleState,
 )
+from selective_communication.environment.communication_channel import (
+    CommunicationChannel,
+    NeighborResponse,
+)
 from selective_communication.environment.observation import ProjectObservation
+from selective_communication.environment.observation_builder import ObservationBuilder
 from selective_communication.environment.safety_checker import SafetyChecker, SafetyStatus
 from selective_communication.environment.scenario_generator import (
     ScenarioGenerator,
@@ -79,6 +86,7 @@ class LaneChangeEnv(AbstractEnv):
         self.scenario_request = scenario_request
         self.debug = debug
         self.scenario_generator = ScenarioGenerator(self.project_config)
+        self.observation_builder = ObservationBuilder(self.project_config)
         self.current_layout: ScenarioLayout | None = None
         self._last_observation: LocalObservation | None = None
         self._elapsed_steps = 0
@@ -369,6 +377,72 @@ class LaneChangeEnv(AbstractEnv):
             vehicles=vehicles,
         )
 
+    def create_communication_channel(self) -> CommunicationChannel:
+        """Create the budgeted channel for the current environment episode."""
+
+        return CommunicationChannel(self, request_cost=self.project_config.communication_cost)
+
+    def query_neighbor(self, request_action: RequestAction) -> NeighborResponse:
+        """Resolve a front/rear neighbor and ask its behavior for a reply.
+
+        The conflict actor is selected by its generated front/rear role even when
+        an incoming-merge vehicle has not entered the target lane yet. If no
+        relevant vehicle exists, the queried slot truthfully returns a known
+        ``NO_CONFLICT`` message at a far distance.
+        """
+
+        if self.current_layout is None or self.vehicle is None or self.road is None:
+            raise RuntimeError("Environment has not been reset")
+        try:
+            role = {
+                RequestAction.ASK_FRONT: ConflictRole.FRONT,
+                RequestAction.ASK_REAR: ConflictRole.REAR,
+            }[RequestAction(int(request_action))]
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(
+                f"Only ASK_FRONT or ASK_REAR can query a neighbor: {request_action}"
+            ) from error
+
+        vehicles_by_id = {
+            str(getattr(vehicle, "vehicle_id", "")): vehicle for vehicle in self.road.vehicles
+        }
+        conflict_actor = self.current_layout.conflict_vehicle
+        if self.current_layout.conflict_role is role:
+            selected_vehicle = vehicles_by_id.get(conflict_actor.vehicle_id)
+        else:
+            selected_vehicle = self._nearest_target_lane_vehicle(role)
+
+        if selected_vehicle is None:
+            return NeighborResponse(
+                role=role,
+                vehicle_id=None,
+                message=Message.no_conflict(DistanceBin.FAR, GapTrend.STABLE),
+            )
+        behavior = self._behaviors.get(str(getattr(selected_vehicle, "vehicle_id", "")))
+        if behavior is None:
+            raise RuntimeError("A queried vehicle has no registered neighbor behavior")
+        return NeighborResponse(
+            role=role,
+            vehicle_id=str(selected_vehicle.vehicle_id),
+            message=behavior.reply(selected_vehicle, self.vehicle),
+        )
+
+    def _nearest_target_lane_vehicle(self, role: ConflictRole) -> Any | None:
+        candidates = []
+        for vehicle in self.road.vehicles:
+            if (
+                vehicle is self.vehicle
+                or vehicle.lane_index[2] != self.project_config.target_lane_index
+            ):
+                continue
+            delta = float(vehicle.position[0] - self.vehicle.position[0])
+            if role is ConflictRole.FRONT and delta >= 0:
+                candidates.append((delta, vehicle))
+            elif role is ConflictRole.REAR and delta < 0:
+                candidates.append((abs(delta), vehicle))
+        candidates.sort(key=lambda item: item[0])
+        return candidates[0][1] if candidates else None
+
     def _evaluate_safety(self) -> SafetyStatus:
         if self.vehicle is None or self.road is None:
             return SafetyStatus(
@@ -410,33 +484,8 @@ class LaneChangeEnv(AbstractEnv):
     def _build_local_observation(self) -> LocalObservation:
         if self.vehicle is None or self.current_layout is None:
             raise RuntimeError("Environment has not been reset")
-
-        front_distance = self.project_config.road_length
-        rear_distance = self.project_config.road_length
-        front_relative_speed = 0.0
-        rear_relative_speed = 0.0
-        for other in self.road.vehicles:
-            if (
-                other is self.vehicle
-                or other.lane_index[2] != self.project_config.target_lane_index
-            ):
-                continue
-            longitudinal_delta = float(other.position[0] - self.vehicle.position[0])
-            relative_speed = float(other.speed - self.vehicle.speed)
-            if longitudinal_delta >= 0 and longitudinal_delta < front_distance:
-                front_distance = longitudinal_delta
-                front_relative_speed = relative_speed
-            elif longitudinal_delta < 0 and abs(longitudinal_delta) < rear_distance:
-                rear_distance = abs(longitudinal_delta)
-                rear_relative_speed = relative_speed
-
-        return LocalObservation(
-            ego_speed=float(self.vehicle.speed),
-            ego_lane_index=int(self.vehicle.lane_index[2]),
-            target_lane_index=self.project_config.target_lane_index,
-            target_front_distance=front_distance,
-            target_front_relative_speed=front_relative_speed,
-            target_rear_distance=rear_distance,
-            target_rear_relative_speed=rear_relative_speed,
+        return self.observation_builder.build(
+            self.vehicle,
+            self.road.vehicles,
             background_vehicle_count=self.current_layout.background_vehicle_count,
         )

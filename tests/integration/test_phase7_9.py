@@ -1,0 +1,124 @@
+"""Integration tests for communication, reward metrics, and the oracle gate."""
+
+import numpy as np
+
+from selective_communication.agents.driving.planner import HeuristicDrivingPlanner
+from selective_communication.config.schemas import EnvironmentConfig
+from selective_communication.domain.actions import DrivingAction, RequestAction
+from selective_communication.domain.enums import ConflictRole, ConflictType
+from selective_communication.environment.decision_window import DecisionCoordinator
+from selective_communication.environment.lane_change_env import LaneChangeEnv
+from selective_communication.environment.oracle import OracleInformationProvider
+from selective_communication.environment.reward_calculator import RewardCalculator
+from selective_communication.environment.scenario_generator import ScenarioRequest
+from selective_communication.evaluation.oracle_experiment import run_oracle_experiment
+
+
+def _env(*, conflict_type: ConflictType = ConflictType.CLOSING_GAP) -> LaneChangeEnv:
+    return LaneChangeEnv(
+        EnvironmentConfig(episode_duration_seconds=3.0),
+        scenario_request=ScenarioRequest(
+            conflict_type=conflict_type,
+            conflict_role=(
+                ConflictRole.REAR
+                if conflict_type is ConflictType.CLOSING_GAP
+                else ConflictRole.FRONT
+            ),
+            target_distance=20.0,
+            relative_speed=3.0,
+            background_vehicle_count=0,
+        ),
+        debug=True,
+    )
+
+
+def test_querying_does_not_change_neighbor_physical_state() -> None:
+    env = _env()
+    try:
+        env.reset(seed=31)
+        conflict = next(
+            vehicle for vehicle in env.road.vehicles if vehicle.vehicle_id == "conflict"
+        )
+        before = (conflict.position.copy(), float(conflict.speed), conflict.action.copy())
+
+        channel = env.create_communication_channel()
+        channel.begin_decision_window()
+        result = channel.request(RequestAction.ASK_REAR)
+
+        after = (conflict.position.copy(), float(conflict.speed), conflict.action.copy())
+        np.testing.assert_array_equal(before[0], after[0])
+        assert before[1:] == after[1:]
+        assert result.message.conflict_type is ConflictType.CLOSING_GAP
+        assert result.queried_vehicle_id == "conflict"
+    finally:
+        env.close()
+
+
+def test_incoming_merge_front_query_returns_truthful_conflict() -> None:
+    env = _env(conflict_type=ConflictType.INCOMING_MERGE)
+    try:
+        env.reset(seed=32)
+        result = env.create_communication_channel()
+        result.begin_decision_window()
+        response = result.request(RequestAction.ASK_FRONT)
+
+        assert response.message.conflict_type is ConflictType.INCOMING_MERGE
+        assert response.queried_vehicle_id == "conflict"
+    finally:
+        env.close()
+
+
+def test_decision_coordinator_replans_after_the_message() -> None:
+    env = _env()
+    try:
+        env.reset(seed=33)
+        planner = HeuristicDrivingPlanner()
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=planner,
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+
+        result = coordinator.step(RequestAction.ASK_REAR)
+
+        assert planner.messages_seen == [result.request.message]
+        assert result.request.request_action is RequestAction.ASK_REAR
+        assert result.info["transmitted_bits"] == 6
+        assert result.info["communication_cost"] == env.project_config.communication_cost
+        assert isinstance(result.driving_action, DrivingAction)
+    finally:
+        env.close()
+
+
+def test_oracle_experiment_demonstrates_a_safety_gap_before_learning() -> None:
+    config = EnvironmentConfig(episode_duration_seconds=3.0)
+    comparison = run_oracle_experiment(
+        config,
+        seed=22,
+        scenario_request=ScenarioRequest(
+            conflict_type=ConflictType.CLOSING_GAP,
+            conflict_role=ConflictRole.REAR,
+            target_distance=5.0,
+            relative_speed=0.0,
+            background_vehicle_count=0,
+        ),
+        max_steps=1,
+    )
+
+    assert comparison.no_information.collision_count == 1
+    assert comparison.oracle.collision_count == 0
+    assert comparison.oracle_improves_safety
+
+
+def test_oracle_provider_is_explicit_and_normal_info_has_no_hidden_state() -> None:
+    env = _env()
+    try:
+        _, info = env.reset(seed=34)
+        provider = OracleInformationProvider(env, env.project_config)
+
+        assert "conflict_type" not in info
+        assert provider.hidden_state().conflict_type is ConflictType.CLOSING_GAP
+        assert provider.conflict_message().conflict_type is ConflictType.CLOSING_GAP
+    finally:
+        env.close()
