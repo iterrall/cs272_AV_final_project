@@ -1,7 +1,7 @@
 """Optional CPU integration tests for world-model training and MPC."""
 
 # The optional PyTorch dependency is checked before importing model modules.
-# ruff: noqa: E402
+# ruff: noqa: E402, I001
 
 from pathlib import Path
 

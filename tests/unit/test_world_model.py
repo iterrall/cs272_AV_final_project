@@ -1,7 +1,7 @@
 """Optional PyTorch unit tests for the Phase 12 world model."""
 
 # The optional PyTorch dependency is checked before importing model modules.
-# ruff: noqa: E402
+# ruff: noqa: E402, I001
 
 import numpy as np
 import pytest
