@@ -39,6 +39,15 @@ class CommunicationResult:
     cost: float
     transmitted_bits: int
     queried_vehicle_id: str | None
+    requested_slots: int = 0
+    full_communication: bool = False
+    responses: tuple[NeighborResponse, ...] = ()
+
+    @property
+    def messages_by_role(self) -> dict[ConflictRole, Message]:
+        """Return all replies for the full-communication benchmark."""
+
+        return {response.role: response.message for response in self.responses}
 
 
 class CommunicationChannel:
@@ -80,6 +89,7 @@ class CommunicationChannel:
                 cost=0.0,
                 transmitted_bits=0,
                 queried_vehicle_id=None,
+                requested_slots=0,
             )
             return self._last_result
 
@@ -96,5 +106,62 @@ class CommunicationChannel:
             cost=self.request_cost,
             transmitted_bits=response.message.bit_count,
             queried_vehicle_id=response.vehicle_id,
+            requested_slots=1,
         )
         return self._last_result
+
+    def request_all(self) -> CommunicationResult:
+        """Query both slots for the explicit full-communication benchmark.
+
+        This operation is intentionally separate from :meth:`request`.  The
+        normal request API still permits only one front/rear query.  The
+        benchmark receives both truthful replies and is charged once per
+        transmitted message, making its relaxed information access visible in
+        the recorded cost and bit metrics.
+        """
+
+        if self._decision_made:
+            raise RequestLimitError("At most one communication transaction is allowed")
+        self._decision_made = True
+        responses = (
+            self.provider.query_neighbor(RequestAction.ASK_FRONT),
+            self.provider.query_neighbor(RequestAction.ASK_REAR),
+        )
+        message = self._aggregate_messages(responses)
+        self._last_result = CommunicationResult(
+            request_action=RequestAction.NO_REQUEST,
+            message=message,
+            cost=self.request_cost * len(responses),
+            transmitted_bits=sum(response.message.bit_count for response in responses),
+            queried_vehicle_id=None,
+            requested_slots=len(responses),
+            full_communication=True,
+            responses=responses,
+        )
+        return self._last_result
+
+    @staticmethod
+    def _aggregate_messages(responses: tuple[NeighborResponse, ...]) -> Message:
+        """Create a conservative scalar message for legacy driving planners."""
+
+        known = [response.message for response in responses if not response.message.is_unknown]
+        if not known:
+            return Message.unknown()
+
+        conflicts = [
+            message
+            for message in known
+            if message.conflict_type.value != "no_conflict"
+        ]
+        candidates = conflicts or known
+        # Conflict replies take precedence.  Ties are resolved by the compact
+        # enum values, which keeps this deterministic without hidden state.
+        selected = min(
+            candidates,
+            key=lambda message: (
+                message.distance_bin.value if message.distance_bin is not None else 99,
+                message.gap_trend.value if message.gap_trend is not None else 99,
+                message.conflict_type.value,
+            ),
+        )
+        return selected

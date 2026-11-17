@@ -56,6 +56,8 @@ class StepMetrics:
     driving_reward: float
     communication_cost: float
     net_reward: float
+    requested_slots: int = 0
+    full_communication: bool = False
 
     def to_mapping(self) -> dict[str, Any]:
         """Return JSON-compatible metrics for logs and manifests."""
@@ -74,6 +76,8 @@ class StepMetrics:
             "driving_reward": self.driving_reward,
             "communication_cost": self.communication_cost,
             "net_reward": self.net_reward,
+            "requested_slots": self.requested_slots,
+            "full_communication": self.full_communication,
         }
 
 
@@ -88,6 +92,7 @@ class EpisodeMetrics:
     gap_violation_count: int = 0
     task_success: bool = False
     request_count: int = 0
+    full_communication_count: int = 0
     transmitted_bits: int = 0
     driving_reward: float = 0.0
     communication_cost: float = 0.0
@@ -102,11 +107,32 @@ class EpisodeMetrics:
         self.ttc_violation_count += int(metrics.ttc_violation)
         self.gap_violation_count += int(metrics.gap_violation)
         self.task_success = self.task_success or metrics.task_success
-        self.request_count += int(metrics.request_action is not RequestAction.NO_REQUEST)
+        requested_slots = metrics.requested_slots
+        if requested_slots == 0 and metrics.request_action is not RequestAction.NO_REQUEST:
+            # Backward-compatible fallback for manually constructed metrics.
+            requested_slots = 1
+        self.request_count += requested_slots
+        self.full_communication_count += int(metrics.full_communication)
         self.transmitted_bits += metrics.transmitted_bits
         self.driving_reward += metrics.driving_reward
         self.communication_cost += metrics.communication_cost
         self.net_reward += metrics.net_reward
+
+    def merge(self, other: EpisodeMetrics) -> None:
+        """Merge another episode aggregate without averaging away counts."""
+
+        self.steps += other.steps
+        self.collision_count += other.collision_count
+        self.safe_lane_change_count += other.safe_lane_change_count
+        self.ttc_violation_count += other.ttc_violation_count
+        self.gap_violation_count += other.gap_violation_count
+        self.task_success = self.task_success or other.task_success
+        self.request_count += other.request_count
+        self.full_communication_count += other.full_communication_count
+        self.transmitted_bits += other.transmitted_bits
+        self.driving_reward += other.driving_reward
+        self.communication_cost += other.communication_cost
+        self.net_reward += other.net_reward
 
     @property
     def collision_rate(self) -> float:
@@ -127,6 +153,7 @@ class EpisodeMetrics:
             "gap_violation_count": self.gap_violation_count,
             "task_success": self.task_success,
             "request_count": self.request_count,
+            "full_communication_count": self.full_communication_count,
             "request_rate": self.request_rate,
             "transmitted_bits": self.transmitted_bits,
             "driving_reward": self.driving_reward,

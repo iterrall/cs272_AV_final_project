@@ -8,6 +8,7 @@ from selective_communication.agents.interfaces import DrivingPlanner
 from selective_communication.domain.actions import DrivingAction
 from selective_communication.domain.enums import ConflictType
 from selective_communication.domain.messages import Message
+from selective_communication.environment.communication_channel import NeighborResponse
 from selective_communication.environment.oracle import OracleInformationProvider
 
 from .heuristic_policy import HeuristicDrivingPolicy
@@ -38,6 +39,22 @@ class MessageAwareSafetyPlanner:
             return DrivingAction.DECELERATE
         return self.policy.select_action(observation)
 
+    def plan_full(
+        self,
+        observation: np.ndarray,
+        responses: tuple[NeighborResponse, ...],
+    ) -> DrivingAction:
+        """Use every reply supplied by the full-communication benchmark."""
+
+        messages = tuple(response.message for response in responses)
+        self.messages_seen.extend(messages)
+        if any(
+            message.conflict_type in (ConflictType.CLOSING_GAP, ConflictType.INCOMING_MERGE)
+            for message in messages
+        ):
+            return DrivingAction.DECELERATE
+        return self.policy.select_action(observation)
+
 
 class OracleSafetyPlanner:
     """Planner allowed to use true hidden information in the oracle experiment."""
@@ -56,6 +73,19 @@ class OracleSafetyPlanner:
         ):
             return DrivingAction.DECELERATE
         return DrivingAction.KEEP_SPEED
+
+
+class CyclicDrivingPlanner:
+    """Cycle through all driving actions for deterministic dataset coverage."""
+
+    def __init__(self) -> None:
+        self._index = 0
+
+    def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
+        del observation, message
+        action = DrivingAction(self._index % len(DrivingAction))
+        self._index += 1
+        return action
 
 
 def validate_planner(

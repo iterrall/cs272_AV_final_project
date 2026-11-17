@@ -25,6 +25,7 @@ dev = [
 [project.scripts]
 selective-communication-smoke = "selective_communication.cli.smoke_test:main"
 selective-communication-collect-rollouts = "selective_communication.cli.collect_rollouts:main"
+selective-communication-collect-dataset = "selective_communication.cli.collect_dataset:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from selective_communication.agents.interfaces import DrivingPlanner
+from selective_communication.agents.request_policies import CommunicationDecision
 from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.metrics import EpisodeMetrics, StepMetrics
 from selective_communication.environment.communication_channel import (
@@ -51,13 +52,28 @@ class DecisionCoordinator:
         self.reward_calculator = reward_calculator
         self.episode_metrics = EpisodeMetrics()
 
-    def step(self, request_action: RequestAction | int) -> DecisionResult:
+    def step(
+        self,
+        request_action: RequestAction | int | CommunicationDecision,
+    ) -> DecisionResult:
         """Execute the required order and rerun the planner after the reply."""
 
         observation = np.asarray(self.env.observe(), dtype=np.float32).copy()
         self.channel.begin_decision_window()
-        request = self.channel.request(request_action)
-        driving_action = self.planner.plan(observation, request.message)
+        decision = (
+            request_action
+            if isinstance(request_action, CommunicationDecision)
+            else CommunicationDecision.request(request_action)
+        )
+        request = (
+            self.channel.request_all()
+            if decision.full_communication
+            else self.channel.request(decision.request_action)
+        )
+        if request.full_communication and hasattr(self.planner, "plan_full"):
+            driving_action = self.planner.plan_full(observation, request.responses)
+        else:
+            driving_action = self.planner.plan(observation, request.message)
         try:
             driving_action = DrivingAction(int(driving_action))
         except (TypeError, ValueError) as error:
@@ -87,6 +103,8 @@ class DecisionCoordinator:
             driving_reward=breakdown.driving_reward,
             communication_cost=breakdown.communication_cost,
             net_reward=breakdown.net_reward,
+            requested_slots=request.requested_slots,
+            full_communication=request.full_communication,
         )
         public_info = dict(info)
         public_info.update(
@@ -96,6 +114,9 @@ class DecisionCoordinator:
                 "message_bits": request.message.encode(),
                 "transmitted_bits": request.transmitted_bits,
                 "communication_cost": request.cost,
+                "requested_slots": request.requested_slots,
+                "full_communication": request.full_communication,
+                "responses": request.responses,
                 "driving_reward": breakdown.driving_reward,
                 "net_reward": breakdown.net_reward,
             }

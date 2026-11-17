@@ -1,6 +1,6 @@
 # Selective Vehicle-to-Vehicle Communication
 
-Phase 0–9 implementation for the CS 272 reinforcement-learning final project.
+Phase 0–11 implementation for the CS 272 reinforcement-learning final project.
 
 The current prototype provides:
 
@@ -15,6 +15,12 @@ The current prototype provides:
 - a budgeted front/rear communication channel with six-bit semantic messages;
 - separated reward components and episode safety/communication metrics; and
 - a deterministic free-oracle experiment that must demonstrate an information gap before learning;
+- no-communication, full-communication, random-request, and analytic
+  planning-value request baselines;
+- an explicit request-policy interface reserved for the later RL request policy;
+- communication-aware contiguous decision episodes with six-bit message inputs;
+- compressed transition-dataset serialization, seed-disjoint splits,
+  train-only observation normalization, and coverage checks; and
 - a smoke-test CLI; and
 - unit and integration tests for scenario properties, driving behavior, safety outcomes,
   and partial observability.
@@ -29,6 +35,7 @@ uv run pytest
 uv run ruff check .
 uv run selective-communication-smoke
 uv run selective-communication-collect-rollouts --episodes 3
+uv run selective-communication-collect-dataset --episodes 6 --max-steps 10
 ```
 
 Using an existing virtual environment:
@@ -41,9 +48,9 @@ python -m selective_communication.cli.smoke_test
 
 ## Current scope
 
-The current implementation stops before the baseline request-policy suite, learned world
-models, model-based planning, and RL training. Those components should be added only after
-the free-oracle experiment demonstrates a measurable safety gap.
+The current implementation stops before the learned world model, model-based planning, and
+RL request-policy training. Those components should be added only after the free-oracle
+experiment demonstrates a measurable safety gap and the Phase 10–11 dataset checks pass.
 
 The physical environment uses structured kinematic observations and a small project-owned
 driving action enum. HighwayEnv-specific action IDs are isolated inside the environment
@@ -176,3 +183,36 @@ those Phase 6–9 checks in order.
 
 For longer work, keep active code and temporary rollout files under `/content` and copy final
 manifests, checkpoints, and results to Google Drive.
+
+## Phase 10–11 dataset workflow
+
+Run the required pre-learning baselines on common seeds:
+
+```python
+from selective_communication.config.schemas import EnvironmentConfig
+from selective_communication.evaluation import evaluate_required_baselines
+
+results = evaluate_required_baselines(
+    EnvironmentConfig(),
+    seeds=(10, 11, 12),
+    max_steps=10,
+)
+for name, result in results.items():
+    print(name, result.aggregate_metrics.to_mapping())
+```
+
+Collect the communication-aware dataset:
+
+```bash
+uv run selective-communication-collect-dataset \
+  --episodes 6 \
+  --max-steps 10 \
+  --output outputs/phase10_11/decision_dataset.npz
+```
+
+Use `--coverage` for a deterministic scenario/action/request coverage smoke
+collection. Scenario labels are stored as analysis metadata and are not returned
+by `TransitionDataset` as model inputs.
+
+The lab adaptation and implementation prompt are documented in
+`docs/PHASE10_16_IMPLEMENTATION_PROMPT.md`.
