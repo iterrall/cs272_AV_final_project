@@ -27,7 +27,6 @@ def _scenario() -> ScenarioRequest:
         background_vehicle_count=0,
     )
 
-
 def test_full_communication_records_two_replies_and_two_message_costs() -> None:
     config = EnvironmentConfig(episode_duration_seconds=3.0)
     env = LaneChangeEnv(config, scenario_request=_scenario())
