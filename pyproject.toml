@@ -21,11 +21,15 @@ dev = [
     "pytest-cov>=5.0,<7.0",
     "ruff>=0.8,<1.0",
 ]
+ml = [
+    "torch>=2.2,<3.0",
+]
 
 [project.scripts]
 selective-communication-smoke = "selective_communication.cli.smoke_test:main"
 selective-communication-collect-rollouts = "selective_communication.cli.collect_rollouts:main"
 selective-communication-collect-dataset = "selective_communication.cli.collect_dataset:main"
+selective-communication-train-world-model = "selective_communication.cli.train_world_model:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

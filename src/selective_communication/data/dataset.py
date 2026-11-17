@@ -80,6 +80,16 @@ class ObservationNormalizer:
             "epsilon": self.epsilon,
         }
 
+    @classmethod
+    def from_mapping(cls, values: dict[str, Any]) -> ObservationNormalizer:
+        """Reconstruct preprocessing statistics stored in a checkpoint."""
+
+        return cls(
+            mean=np.asarray(values["mean"], dtype=np.float32),
+            scale=np.asarray(values["scale"], dtype=np.float32),
+            epsilon=float(values.get("epsilon", 1e-6)),
+        )
+
 
 class TransitionDataset:
     """Flat, deterministic transition view over contiguous episodes.

@@ -1,6 +1,6 @@
 # Selective Vehicle-to-Vehicle Communication
 
-Phase 0–11 implementation for the CS 272 reinforcement-learning final project.
+Phase 0–13 implementation for the CS 272 reinforcement-learning final project.
 
 The current prototype provides:
 
@@ -21,6 +21,10 @@ The current prototype provides:
 - communication-aware contiguous decision episodes with six-bit message inputs;
 - compressed transition-dataset serialization, seed-disjoint splits,
   train-only observation normalization, and coverage checks; and
+- an optional PyTorch latent world model with safety/termination heads,
+  reproducible training, and metadata-rich checkpoints; and
+- a random-shooting latent MPC planner that executes one action and replans
+  on every decision step, with explicit unknown-message handling; and
 - a smoke-test CLI; and
 - unit and integration tests for scenario properties, driving behavior, safety outcomes,
   and partial observability.
@@ -38,6 +42,13 @@ uv run selective-communication-collect-rollouts --episodes 3
 uv run selective-communication-collect-dataset --episodes 6 --max-steps 10
 ```
 
+The lightweight test suite does not require PyTorch. Install the optional ML extra before
+training or using the learned MPC planner:
+
+```bash
+uv sync --extra dev --extra ml
+```
+
 Using an existing virtual environment:
 
 ```bash
@@ -48,9 +59,10 @@ python -m selective_communication.cli.smoke_test
 
 ## Current scope
 
-The current implementation stops before the learned world model, model-based planning, and
-RL request-policy training. Those components should be added only after the free-oracle
-experiment demonstrates a measurable safety gap and the Phase 10–11 dataset checks pass.
+The current implementation stops before RL request-policy training and final evaluation.
+The free-oracle experiment must demonstrate a measurable safety gap before interpreting a
+learned request policy. Phases 12–13 provide the optional world model and driving planner;
+Phases 14–16 remain future work.
 
 The physical environment uses structured kinematic observations and a small project-owned
 driving action enum. HighwayEnv-specific action IDs are isolated inside the environment
@@ -216,3 +228,38 @@ by `TransitionDataset` as model inputs.
 
 The lab adaptation and implementation prompt are documented in
 `docs/PHASE10_16_IMPLEMENTATION_PROMPT.md`.
+
+## Phase 12–13 world model and planner
+
+Train the model from a Phase 11 decision dataset. The model consumes only normalized local
+observations, driving actions, and six-bit messages. Its reward head predicts the separated
+driving reward; communication cost remains outside the learned driving model.
+
+```bash
+uv run --extra dev --extra ml selective-communication-train-world-model \
+  --dataset outputs/phase10_11/coverage_dataset.npz \
+  --checkpoint-dir checkpoints/phase12 \
+  --epochs 10 \
+  --device auto
+```
+
+Load the checkpoint and inject the planner into the existing decision coordinator:
+
+```python
+from selective_communication.agents.driving.mpc import MPCConfig, RandomShootingMPC
+from selective_communication.world_model.checkpoint import load_checkpoint
+
+model, _, normalizer = load_checkpoint("checkpoints/phase12/world_model_best.pt")
+planner = RandomShootingMPC(
+    model,
+    normalizer=normalizer,
+    config=MPCConfig(num_sequences=64, horizon=6, seed=7),
+)
+
+# Call plan once per decision window. It returns only the first action from
+# the imagined sequence; the next call replans from the new observation.
+action = planner.plan(local_observation, reply_message_or_none)
+```
+
+Passing `None` to `plan` explicitly uses the reserved unknown-message encoding. The planner
+never receives `HiddenState` or scenario metadata.
