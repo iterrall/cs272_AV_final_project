@@ -2,7 +2,6 @@
 
 import numpy as np
 
-
 from selective_communication.agents.driving import MessageAwareSafetyPlanner
 from selective_communication.agents.request_policies import (
     FullCommunicationRequestPolicy,
