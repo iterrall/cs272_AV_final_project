@@ -1,34 +1,31 @@
-"""Driving policies used before learned planning is added."""
+"""Agent interfaces and policies."""
 
-from .heuristic_policy import HeuristicDrivingPolicy
-from .planner import (
-    CyclicDrivingPlanner,
-    HeuristicDrivingPlanner,
-    MessageAwareSafetyPlanner,
-    OracleSafetyPlanner,
+from .interfaces import DrivingPlanner
+from .request_policies import (
+    BaseRequestPolicy,
+    CommunicationDecision,
+    CyclicRequestPolicy,
+    FullCommunicationPolicy,
+    FullCommunicationRequestPolicy,
+    NoCommunicationPolicy,
+    NoCommunicationRequestPolicy,
+    PlanningValueRequestPolicy,
+    RandomRequestPolicy,
+    RequestPolicy,
+    RLRequestPolicy,
 )
 
 __all__ = [
-    "HeuristicDrivingPlanner",
-    "CyclicDrivingPlanner",
-    "HeuristicDrivingPolicy",
-    "MPCConfig",
-    "ModelBasedDrivingPlanner",
-    "RandomShootingMPC",
-    "MessageAwareSafetyPlanner",
-    "OracleSafetyPlanner",
+    "BaseRequestPolicy",
+    "CommunicationDecision",
+    "CyclicRequestPolicy",
+    "DrivingPlanner",
+    "FullCommunicationPolicy",
+    "FullCommunicationRequestPolicy",
+    "NoCommunicationPolicy",
+    "NoCommunicationRequestPolicy",
+    "PlanningValueRequestPolicy",
+    "RandomRequestPolicy",
+    "RLRequestPolicy",
+    "RequestPolicy",
 ]
-
-
-def __getattr__(name: str):
-    """Load optional PyTorch MPC symbols only when explicitly requested."""
-
-    if name in {"MPCConfig", "ModelBasedDrivingPlanner", "RandomShootingMPC"}:
-        from .mpc import ModelBasedDrivingPlanner, MPCConfig, RandomShootingMPC
-
-        return {
-            "MPCConfig": MPCConfig,
-            "ModelBasedDrivingPlanner": ModelBasedDrivingPlanner,
-            "RandomShootingMPC": RandomShootingMPC,
-        }[name]
-    raise AttributeError(name)
