@@ -4,6 +4,7 @@ Phase 0–11 implementation for the CS 272 reinforcement-learning final project.
 
 The current prototype provides:
 
+
 - a typed domain model for actions, messages, vehicle state, observations, and scenarios;
 - validated, serializable environment configuration;
 - a seedable controlled scenario generator;
