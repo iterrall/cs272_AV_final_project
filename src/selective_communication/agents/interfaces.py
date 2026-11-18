@@ -1,4 +1,4 @@
-"""Policy and planner interfaces shared by orchestration components."""
+"""Policy & planner interfaces for orchestration components"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from selective_communication.domain.messages import Message
 
 
 class DrivingPlanner(Protocol):
-    """Choose driving actions from local information and an optional message."""
+    """Choose driving actions from local information and optional message"""
 
     def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
         """Return one project-owned driving action."""

@@ -1,4 +1,4 @@
-"""Minimal HighwayEnv-compatible controlled lane-change environment."""
+"""Minimal HighwayEnv-compatible controlled lane-change environment"""
 
 from __future__ import annotations
 
@@ -17,43 +17,31 @@ from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, DistanceBin, GapTrend
 from selective_communication.domain.messages import Message
 from selective_communication.domain.observations import LocalObservation
-from selective_communication.domain.states import (
-    HiddenState,
-    ScenarioActor,
-    ScenarioLayout,
-    VehicleState,
-)
+from selective_communication.domain.states import (HiddenState, ScenarioActor,
+                                                   ScenarioLayout, VehicleState,)
 from selective_communication.environment.communication_channel import (
-    CommunicationChannel,
-    NeighborResponse,
-)
+    CommunicationChannel, NeighborResponse,)
 from selective_communication.environment.observation import ProjectObservation
 from selective_communication.environment.observation_builder import ObservationBuilder
 from selective_communication.environment.safety_checker import SafetyChecker, SafetyStatus
 from selective_communication.environment.scenario_generator import (
-    ScenarioGenerator,
-    ScenarioRequest,
-)
+    ScenarioGenerator, ScenarioRequest,)
 from selective_communication.environment.vehicle_behaviors import (
-    NeighborBehavior,
-    behavior_for_actor,
-)
+    NeighborBehavior, behavior_for_actor,)
 
 
 class LaneChangeEnv(AbstractEnv):
     """A small two-lane environment for controlled driving-only experiments.
 
-    The environment simulates physical actors and neighbor strategies, while the
-    policy-facing observation intentionally omits conflict intent. Communication,
-    learned world models, and request policies are separate later layers.
-    """
+    The environment simulates physical actors & neighbor strategies, and
+    policy-facing observation omits conflict intent. Communication, learned
+    world models, & request policies are separate later layers."""
 
     ACTIONS = tuple(DrivingAction)
 
     @classmethod
     def default_config(cls) -> dict[str, Any]:
         """Return a HighwayEnv-style default configuration."""
-
         config = super().default_config()
         config.update(
             {
@@ -74,14 +62,9 @@ class LaneChangeEnv(AbstractEnv):
         )
         return config
 
-    def __init__(
-        self,
-        config: EnvironmentConfig | None = None,
-        *,
-        scenario_request: ScenarioRequest | None = None,
-        render_mode: str | None = None,
-        debug: bool = False,
-    ) -> None:
+    def __init__(self, config: EnvironmentConfig | None = None, *,
+                 scenario_request: ScenarioRequest | None = None,
+                 render_mode: str | None = None, debug: bool = False,) -> None:
         self.project_config = config or EnvironmentConfig()
         self.scenario_request = scenario_request
         self.debug = debug
@@ -113,70 +96,30 @@ class LaneChangeEnv(AbstractEnv):
         self.action_space = gym.spaces.Discrete(len(self.ACTIONS))
         self.observation_type = ProjectObservation(self)
         self.observation_space = gym.spaces.Box(
-            low=np.asarray(
-                [
-                    0.0,
-                    0.0,
-                    0.0,
-                    -self.project_config.road_length,
-                    -100.0,
-                    -self.project_config.road_length,
-                    -100.0,
-                    0.0,
-                ],
-                dtype=np.float32,
-            ),
-            high=np.asarray(
-                [
-                    100.0,
-                    1.0,
-                    1.0,
-                    self.project_config.road_length,
-                    100.0,
-                    self.project_config.road_length,
-                    100.0,
-                    float(max(self.project_config.background_vehicle_counts)),
-                ],
-                dtype=np.float32,
-            ),
-            dtype=np.float32,
-        )
+            low=np.asarray([0.0, 0.0, 0.0, -self.project_config.road_length,
+                            -100.0, -self.project_config.road_length, -100.0,
+                            0.0,], dtype=np.float32,
+                           ),
+            high=np.asarray([100.0, 1.0, 1.0, self.project_config.road_length,
+                             100.0, self.project_config.road_length, 100.0,
+                             float(max(self.project_config.background_vehicle_counts)),
+                             ], dtype=np.float32,
+                            ), dtype=np.float32,)
 
     def project_observation_space(self) -> gym.spaces.Box:
-        """Return the observation space without requiring a built road."""
+        """Return observation space w/o requiring a built road"""
 
-        return gym.spaces.Box(
-            low=np.asarray(
-                [
-                    0.0,
-                    0.0,
-                    0.0,
-                    -self.project_config.road_length,
-                    -100.0,
-                    -self.project_config.road_length,
-                    -100.0,
-                    0.0,
-                ],
-                dtype=np.float32,
-            ),
-            high=np.asarray(
-                [
-                    100.0,
-                    1.0,
-                    1.0,
-                    self.project_config.road_length,
-                    100.0,
-                    self.project_config.road_length,
-                    100.0,
-                    float(max(self.project_config.background_vehicle_counts)),
-                ],
-                dtype=np.float32,
-            ),
-            dtype=np.float32,
-        )
+        return gym.spaces.Box(low=np.asarray(
+            [0.0, 0.0, 0.0, -self.project_config.road_length, -100.0,
+             -self.project_config.road_length, -100.0, 0.0,], dtype=np.float32,),
+            high=np.asarray([100.0, 1.0, 1.0, self.project_config.road_length,
+                             100.0, self.project_config.road_length, 100.0,
+                             float(max(self.project_config.background_vehicle_counts)),
+                             ], dtype=np.float32,
+                            ), dtype=np.float32,)
 
     def _reset(self) -> None:
-        """Create the road and deterministic actors for the current episode."""
+        """Create road and deterministic actors for current episode"""
 
         self._elapsed_steps = 0
         self._lane_change_attempted = False
@@ -184,10 +127,8 @@ class LaneChangeEnv(AbstractEnv):
         self._last_safety_status = None
         episode_seed = self.np_random.integers(0, 2**32 - 1, dtype=np.uint32).item()
         self._episode_seed = int(episode_seed)
-        self.current_layout = self.scenario_generator.generate(
-            self.scenario_request,
-            seed=self._episode_seed,
-        )
+        self.current_layout = self.scenario_generator.generate(self.scenario_request,
+                                                               seed=self._episode_seed,)
         self._create_road()
         self._create_vehicles(self.current_layout)
         self._last_safety_status = self._evaluate_safety()
@@ -195,20 +136,14 @@ class LaneChangeEnv(AbstractEnv):
     def _create_road(self) -> None:
         network = RoadNetwork()
         for lane_index in range(self.project_config.lanes_count):
-            network.add_lane(
-                "start",
-                "end",
+            network.add_lane("start", "end",
                 StraightLane(
                     [0.0, lane_index * self.project_config.lane_width],
                     [self.project_config.road_length, lane_index * self.project_config.lane_width],
                     width=self.project_config.lane_width,
                 ),
             )
-        self.road = Road(
-            network=network,
-            np_random=self.np_random,
-            record_history=False,
-        )
+        self.road = Road(network=network, np_random=self.np_random, record_history=False,)
 
     def _create_vehicles(self, layout: ScenarioLayout) -> None:
         if self.road is None:
@@ -222,14 +157,8 @@ class LaneChangeEnv(AbstractEnv):
                 else Vehicle
             )
             vehicle = vehicle_class.make_on_lane(
-                self.road,
-                (
-                    "start",
-                    "end",
-                    actor.lane_index,
-                ),
-                longitudinal=actor.longitudinal_position,
-                speed=actor.speed,
+                self.road, ("start", "end", actor.lane_index,),
+                longitudinal=actor.longitudinal_position, speed=actor.speed,
             )
             vehicle.vehicle_id = actor.vehicle_id
             self.road.vehicles.append(vehicle)

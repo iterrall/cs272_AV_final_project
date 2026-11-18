@@ -1,15 +1,12 @@
 """Optional CPU integration tests for world-model training and MPC."""
 
-# The optional PyTorch dependency is checked before importing model modules.
-# ruff: noqa: E402, I001
-
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 
-torch = pytest.importorskip("torch")
+torch = pytest.importorskip("torch") # Optional PyTorch dependency checked before importing model modules ruff: noqa: E402, I001
 
 from selective_communication.agents.driving.mpc import MPCConfig, RandomShootingMPC
 from selective_communication.data.dataset import build_dataset_bundle
@@ -24,9 +21,7 @@ from selective_communication.world_model.training import train_world_model
 def _episode(seed: int) -> DecisionEpisodeTrajectory:
     return DecisionEpisodeTrajectory(
         seed=seed,
-        observations=np.asarray(
-            [[float(seed)] * 8, [float(seed + 1)] * 8], dtype=np.float32
-        ),
+        observations=np.asarray([[float(seed)] * 8, [float(seed + 1)] * 8], dtype=np.float32),
         request_actions=np.asarray([0], dtype=np.int64),
         message_bits=np.asarray([Message.unknown().encode()], dtype=np.uint8),
         driving_actions=np.asarray([seed % 4], dtype=np.int64),
@@ -39,9 +34,7 @@ def _episode(seed: int) -> DecisionEpisodeTrajectory:
 def test_mpc_executes_only_first_action_and_replans() -> None:
     model = SelectiveCommunicationWorldModel(latent_dim=5, hidden_dim=16)
     planner = RandomShootingMPC(
-        model,
-        config=MPCConfig(num_sequences=8, horizon=3, seed=4),
-    )
+        model, config=MPCConfig(num_sequences=8, horizon=3, seed=4),)
 
     first_action = planner.plan(np.zeros(8, dtype=np.float32), None)
     second_action = planner.plan(np.zeros(8, dtype=np.float32), Message.unknown())
@@ -55,22 +48,15 @@ def test_mpc_executes_only_first_action_and_replans() -> None:
 
 
 def test_training_writes_and_loads_a_checkpoint(tmp_path: Path) -> None:
-    bundle = build_dataset_bundle(
-        tuple(_episode(seed) for seed in range(4)),
-        validation_fraction=0.25,
-        test_fraction=0.25,
-        seed=2,
-    )
+    bundle = build_dataset_bundle(tuple(_episode(seed) for seed in range(4)),
+                                  validation_fraction=0.25, test_fraction=0.25,
+                                  seed=2,)
     result = train_world_model(
-        bundle,
-        config=WorldModelTrainingConfig(
-            latent_dim=5,
-            hidden_dim=16,
-            batch_size=2,
-            epochs=1,
-            device="cpu",
-            checkpoint_dir=str(tmp_path),
-        ),
+        bundle, config=WorldModelTrainingConfig(latent_dim=5, hidden_dim=16,
+                                                batch_size=2, epochs=1,
+                                                device="cpu",
+                                                checkpoint_dir=str(tmp_path),
+                                                ),
     )
 
     model, payload, normalizer = load_checkpoint(result.best_checkpoint)

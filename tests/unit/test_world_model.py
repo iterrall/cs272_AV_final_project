@@ -1,12 +1,10 @@
 """Optional PyTorch unit tests for the Phase 12 world model."""
 
-# The optional PyTorch dependency is checked before importing model modules.
-# ruff: noqa: E402, I001
 
 import numpy as np
 import pytest
 
-torch = pytest.importorskip("torch")
+torch = pytest.importorskip("torch") # Optional PyTorch dependency checked before importing model modules; ruff: noqa: E402, I001
 
 from selective_communication.domain.messages import Message
 from selective_communication.world_model.model import SelectiveCommunicationWorldModel
