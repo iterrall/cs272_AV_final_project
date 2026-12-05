@@ -267,8 +267,9 @@ class LaneChangeEnv(AbstractEnv):
             self.road.act()
             self.road.step(dt)
 
-            # a strong braking/collision response can cause negative speeds, which are not supported by the project
-            # normalize before any project state or safety metric is constructed
+            # strong braking/collision response can cause negative speeds, which
+            # are not supported by the project; normalize before constructing
+            # any project state or safety metric is constructed
             for vehicle in self.road.vehicles:
                 vehicle.speed = max(0.0, float(vehicle.speed))
 
