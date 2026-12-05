@@ -1,0 +1,121 @@
+{
+  "environment_config": {
+    "lanes_count": 2,
+    "road_length": 500.0,
+    "ego_initial_position": 100.0,
+    "ego_speed": 20.0,
+    "target_lane_index": 1,
+    "target_distance_range": [
+      5.0,
+      40.0
+    ],
+    "relative_speed_range": [
+      -5.0,
+      5.0
+    ],
+    "background_vehicle_counts": [
+      0,
+      2,
+      4
+    ],
+    "episode_duration_seconds": 40.0,
+    "simulation_frequency": 15,
+    "policy_frequency": 1,
+    "vehicle_length": 5.0,
+    "lane_width": 4.0,
+    "lane_change_duration_seconds": 2.0,
+    "safe_gap_threshold": 8.0,
+    "ttc_threshold_seconds": 2.0,
+    "closing_gap_min_relative_speed": 1.0,
+    "maximum_behavior_acceleration": 3.0,
+    "communication_cost": 0.05,
+    "lane_change_success_reward": 1.0,
+    "collision_penalty": 2.0,
+    "ttc_violation_penalty": 0.25,
+    "gap_violation_penalty": 0.1,
+    "conflict_types": [
+      "closing_gap",
+      "incoming_merge"
+    ],
+    "time_critical_episode_duration_seconds": 8.0,
+    "merge_deadline_steps": 5,
+    "merge_window_start": 0,
+    "merge_window_end": 5,
+    "successful_merge_reward": 3.0,
+    "deadline_failure_penalty": 3.0,
+    "unsafe_lane_change_penalty": 5.0
+  },
+  "methods": [
+    {
+      "name": "no_communication",
+      "description": "MPC with no communication"
+    },
+    {
+      "name": "full_communication",
+      "description": "full-information upper bound; two replies per step"
+    },
+    {
+      "name": "random_request",
+      "description": "seeded random front/rear request"
+    },
+    {
+      "name": "planning_value",
+      "description": "local analytic request-value policy"
+    },
+    {
+      "name": "random_driving",
+      "description": "seeded random driving with no communication"
+    }
+  ],
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+  ],
+  "communication_costs": [
+    0.0,
+    0.01,
+    0.05,
+    0.1,
+    0.25
+  ],
+  "scenario_count": 3,
+  "max_steps": 8,
+  "conditions": [
+    {
+      "conflict_type": "time_critical_merge",
+      "conflict_role": "front",
+      "target_distance": 20.0,
+      "relative_speed": 0.0,
+      "front_intent": "yield",
+      "rear_intent": "maintain",
+      "merge_deadline_steps": 5,
+      "merge_window_start": 0,
+      "merge_window_end": 5
+    },
+    {
+      "conflict_type": "time_critical_merge",
+      "conflict_role": "front",
+      "target_distance": 20.0,
+      "relative_speed": 0.0,
+      "front_intent": "maintain",
+      "rear_intent": "accelerate",
+      "merge_deadline_steps": 5,
+      "merge_window_start": 0,
+      "merge_window_end": 5
+    },
+    {
+      "conflict_type": "time_critical_merge",
+      "conflict_role": "front",
+      "target_distance": 20.0,
+      "relative_speed": 0.0,
+      "front_intent": "accelerate",
+      "rear_intent": "yield",
+      "merge_deadline_steps": 5,
+      "merge_window_start": 0,
+      "merge_window_end": 5
+    }
+  ]
+}
