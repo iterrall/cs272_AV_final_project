@@ -60,3 +60,46 @@ def test_episode_metrics_aggregate_requests_bits_and_safety_separately() -> None
     assert metrics.transmitted_bits == 12
     assert metrics.task_success
     assert metrics.net_reward == 1.9
+
+
+def test_collision_after_lane_change_invalidates_episode_task_success() -> None:
+    message = Message.no_conflict(DistanceBin.FAR, GapTrend.STABLE)
+    completed_lane_change = StepMetrics(
+        collision=False,
+        safe_lane_change=True,
+        task_success=True,
+        ttc_violation=False,
+        gap_violation=False,
+        minimum_gap=20.0,
+        minimum_ttc=float("inf"),
+        request_action=RequestAction.NO_REQUEST,
+        message=message,
+        transmitted_bits=0,
+        driving_reward=1.0,
+        communication_cost=0.0,
+        net_reward=1.0,
+    )
+    later_collision = StepMetrics(
+        collision=True,
+        safe_lane_change=True,
+        task_success=True,
+        ttc_violation=False,
+        gap_violation=False,
+        minimum_gap=0.0,
+        minimum_ttc=0.0,
+        request_action=RequestAction.NO_REQUEST,
+        message=message,
+        transmitted_bits=0,
+        driving_reward=-1.0,
+        communication_cost=0.0,
+        net_reward=-1.0,
+    )
+
+    metrics = EpisodeMetrics()
+    metrics.add(completed_lane_change)
+    assert metrics.task_success
+    metrics.add(later_collision)
+
+    assert metrics.collision_count == 1
+    assert metrics.safe_lane_change_count == 2
+    assert not metrics.task_success

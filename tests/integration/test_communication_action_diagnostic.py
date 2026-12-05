@@ -12,7 +12,7 @@ from selective_communication.agents.request_policies import (
     RequestPolicy,
 )
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.actions import RequestAction
+from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import (
     ConflictRole,
     ConflictType,
@@ -24,6 +24,7 @@ from selective_communication.domain.messages import Message
 from selective_communication.environment.communication_channel import (
     CommunicationChannel,
     CommunicationResult,
+    NeighborResponse,
 )
 from selective_communication.environment.decision_window import DecisionCoordinator
 from selective_communication.environment.lane_change_env import LaneChangeEnv
@@ -173,3 +174,30 @@ def test_unknown_and_no_conflict_are_distinct_planner_inputs() -> None:
     )
 
     assert unknown_action != no_conflict_action
+
+
+def test_full_planner_does_not_brake_for_a_far_opening_conflict() -> None:
+    planner = MessageAwareSafetyPlanner()
+    observation = np.asarray([20.0, 0.0, 1.0, 40.0, 0.0, 40.0, 0.0, 0.0], dtype=np.float32)
+
+    action = planner.plan_full(
+        observation,
+        (
+            NeighborResponse(
+                role=ConflictRole.FRONT,
+                vehicle_id="front",
+                message=Message(
+                    conflict_type=ConflictType.INCOMING_MERGE,
+                    distance_bin=DistanceBin.FAR,
+                    gap_trend=GapTrend.OPENING,
+                ),
+            ),
+            NeighborResponse(
+                role=ConflictRole.REAR,
+                vehicle_id=None,
+                message=Message.no_conflict(DistanceBin.FAR, GapTrend.STABLE),
+            ),
+        ),
+    )
+
+    assert action is DrivingAction.CHANGE_LANE

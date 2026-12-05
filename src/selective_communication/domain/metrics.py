@@ -122,10 +122,13 @@ class EpisodeMetrics:
         self.deadline_failure_count += int(metrics.deadline_failure)
         self.unsafe_lane_change_count += int(metrics.unsafe_lane_change)
         self.merge_success_count += int(metrics.merge_success)
-        self.task_success = self.task_success or metrics.task_success
+
+        # task success is an episode-level outcome
+        # a later collision invalidates an earlier successfully completed lane change
+        self.task_success = self.safe_lane_change_count > 0 and self.collision_count == 0
         requested_slots = metrics.requested_slots
         if requested_slots == 0 and metrics.request_action is not RequestAction.NO_REQUEST:
-            # Backward-compatible fallback for manually constructed metrics.
+            # backward-compatible fallback for manually constructed metrics.
             requested_slots = 1
         self.request_count += requested_slots
         self.full_communication_count += int(metrics.full_communication)

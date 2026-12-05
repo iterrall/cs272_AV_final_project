@@ -6,7 +6,12 @@ import numpy as np
 
 from selective_communication.agents.interfaces import DrivingPlanner
 from selective_communication.domain.actions import DrivingAction
-from selective_communication.domain.enums import ConflictType, NeighborIntent
+from selective_communication.domain.enums import (
+    ConflictType,
+    DistanceBin,
+    GapTrend,
+    NeighborIntent,
+)
 from selective_communication.domain.messages import Message
 from selective_communication.domain.observations import LocalObservation
 from selective_communication.environment.communication_channel import NeighborResponse
@@ -80,10 +85,17 @@ class MessageAwareSafetyPlanner:
             return DrivingAction.CHANGE_LANE
         if any(
             message.conflict_type in (ConflictType.CLOSING_GAP, ConflictType.INCOMING_MERGE)
+            and self._message_indicates_risk(message)
             for message in messages
         ):
             return DrivingAction.DECELERATE
         return self.policy.select_action(observation)
+
+    @staticmethod
+    def _message_indicates_risk(message: Message) -> bool:
+        """Treat only near or closing ordinary conflicts as immediate risk."""
+
+        return message.distance_bin is DistanceBin.NEAR or message.gap_trend is GapTrend.CLOSING
 
     @staticmethod
     def _time_critical_action(message: Message) -> DrivingAction:

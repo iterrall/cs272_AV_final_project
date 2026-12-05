@@ -46,6 +46,7 @@ def test_evaluation_runner_uses_common_seeds_and_writes_report_artifacts(tmp_pat
     assert {row["seed"] for row in run.episodes} == {7, 8}
     full_rows = [row for row in run.episodes if row["method"] == "full_communication"]
     assert all(row["full_communication_slots"] == 4 for row in full_rows)
+    assert not any(row["collision"] and row["task_success"] for row in run.episodes)
     paths = save_evaluation_run(run, tmp_path)
     plots = make_report_plots(run, tmp_path)
 
