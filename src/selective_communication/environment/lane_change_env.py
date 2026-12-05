@@ -530,7 +530,7 @@ class LaneChangeEnv(AbstractEnv):
             vehicle_id=str(getattr(vehicle, "vehicle_id", "vehicle")),
             lane_index=lane_index,
             longitudinal_position=float(vehicle.position[0]),
-            speed=float(vehicle.speed),
+            speed=max(0.0, float(vehicle.speed)),
             is_ego=str(getattr(vehicle, "vehicle_id", "")) == "ego",
             conflict_type=actor.conflict_type if actor is not None else None,
             target_lane_index=actor.target_lane_index if actor is not None else None,

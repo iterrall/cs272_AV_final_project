@@ -102,6 +102,6 @@ class SafetyChecker:
             vehicle_id=str(getattr(vehicle, "vehicle_id", "vehicle")),
             lane_index=lane_index,
             longitudinal_position=float(vehicle.position[0]),
-            speed=float(vehicle.speed),
+            speed=max(0.0, float(vehicle.speed)),
             is_ego=is_ego,
         )
