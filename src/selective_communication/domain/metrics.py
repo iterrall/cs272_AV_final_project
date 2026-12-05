@@ -19,6 +19,8 @@ class RewardBreakdown:
     ttc_violation_penalty: float
     gap_violation_penalty: float
     communication_cost: float
+    deadline_failure_penalty: float = 0.0
+    unsafe_lane_change_penalty: float = 0.0
 
     @property
     def driving_reward(self) -> float:
@@ -30,6 +32,8 @@ class RewardBreakdown:
             - self.collision_penalty
             - self.ttc_violation_penalty
             - self.gap_violation_penalty
+            - self.deadline_failure_penalty
+            - self.unsafe_lane_change_penalty
         )
 
     @property
@@ -58,6 +62,9 @@ class StepMetrics:
     net_reward: float
     requested_slots: int = 0
     full_communication: bool = False
+    deadline_failure: bool = False
+    merge_success: bool = False
+    unsafe_lane_change: bool = False
 
     def to_mapping(self) -> dict[str, Any]:
         """Return JSON-compatible metrics for logs and manifests."""
@@ -78,6 +85,9 @@ class StepMetrics:
             "net_reward": self.net_reward,
             "requested_slots": self.requested_slots,
             "full_communication": self.full_communication,
+            "deadline_failure": self.deadline_failure,
+            "merge_success": self.merge_success,
+            "unsafe_lane_change": self.unsafe_lane_change,
         }
 
 
@@ -90,6 +100,9 @@ class EpisodeMetrics:
     safe_lane_change_count: int = 0
     ttc_violation_count: int = 0
     gap_violation_count: int = 0
+    deadline_failure_count: int = 0
+    unsafe_lane_change_count: int = 0
+    merge_success_count: int = 0
     task_success: bool = False
     request_count: int = 0
     full_communication_count: int = 0
@@ -106,6 +119,9 @@ class EpisodeMetrics:
         self.safe_lane_change_count += int(metrics.safe_lane_change)
         self.ttc_violation_count += int(metrics.ttc_violation)
         self.gap_violation_count += int(metrics.gap_violation)
+        self.deadline_failure_count += int(metrics.deadline_failure)
+        self.unsafe_lane_change_count += int(metrics.unsafe_lane_change)
+        self.merge_success_count += int(metrics.merge_success)
         self.task_success = self.task_success or metrics.task_success
         requested_slots = metrics.requested_slots
         if requested_slots == 0 and metrics.request_action is not RequestAction.NO_REQUEST:
@@ -126,6 +142,9 @@ class EpisodeMetrics:
         self.safe_lane_change_count += other.safe_lane_change_count
         self.ttc_violation_count += other.ttc_violation_count
         self.gap_violation_count += other.gap_violation_count
+        self.deadline_failure_count += other.deadline_failure_count
+        self.unsafe_lane_change_count += other.unsafe_lane_change_count
+        self.merge_success_count += other.merge_success_count
         self.task_success = self.task_success or other.task_success
         self.request_count += other.request_count
         self.full_communication_count += other.full_communication_count
@@ -151,6 +170,9 @@ class EpisodeMetrics:
             "safe_lane_change_count": self.safe_lane_change_count,
             "ttc_violation_count": self.ttc_violation_count,
             "gap_violation_count": self.gap_violation_count,
+            "deadline_failure_count": self.deadline_failure_count,
+            "unsafe_lane_change_count": self.unsafe_lane_change_count,
+            "merge_success_count": self.merge_success_count,
             "task_success": self.task_success,
             "request_count": self.request_count,
             "full_communication_count": self.full_communication_count,

@@ -1,4 +1,4 @@
-"""Minimal HighwayEnv-compatible controlled lane-change environment"""
+"""Minimal HighwayEnv-compatible controlled lane-change environment."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from highway_env.vehicle.kinematics import Vehicle
 
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
-from selective_communication.domain.enums import ConflictRole, DistanceBin, GapTrend
+from selective_communication.domain.enums import ConflictRole, ConflictType, DistanceBin, GapTrend
 from selective_communication.domain.messages import Message
 from selective_communication.domain.observations import LocalObservation
 from selective_communication.domain.states import (
@@ -43,15 +43,17 @@ from selective_communication.environment.vehicle_behaviors import (
 class LaneChangeEnv(AbstractEnv):
     """A small two-lane environment for controlled driving-only experiments.
 
-    The environment simulates physical actors & neighbor strategies, and
-    policy-facing observation omits conflict intent. Communication, learned
-    world models, & request policies are separate later layers."""
+    The environment simulates physical actors and neighbor strategies, while the
+    policy-facing observation intentionally omits conflict intent. Communication,
+    learned world models, and request policies are separate later layers.
+    """
 
     ACTIONS = tuple(DrivingAction)
 
     @classmethod
     def default_config(cls) -> dict[str, Any]:
         """Return a HighwayEnv-style default configuration."""
+
         config = super().default_config()
         config.update(
             {
@@ -72,9 +74,14 @@ class LaneChangeEnv(AbstractEnv):
         )
         return config
 
-    def __init__(self, config: EnvironmentConfig | None = None, *,
-                 scenario_request: ScenarioRequest | None = None,
-                 render_mode: str | None = None, debug: bool = False,) -> None:
+    def __init__(
+        self,
+        config: EnvironmentConfig | None = None,
+        *,
+        scenario_request: ScenarioRequest | None = None,
+        render_mode: str | None = None,
+        debug: bool = False,
+    ) -> None:
         self.project_config = config or EnvironmentConfig()
         self.scenario_request = scenario_request
         self.debug = debug
@@ -88,6 +95,8 @@ class LaneChangeEnv(AbstractEnv):
         self._behaviors: dict[str, NeighborBehavior] = {}
         self._safety_checker = SafetyChecker(self.project_config)
         self._last_safety_status: SafetyStatus | None = None
+        self._merge_success = False
+        self._deadline_failed = False
 
         highway_config = self.default_config()
         highway_config.update(
@@ -106,39 +115,83 @@ class LaneChangeEnv(AbstractEnv):
         self.action_space = gym.spaces.Discrete(len(self.ACTIONS))
         self.observation_type = ProjectObservation(self)
         self.observation_space = gym.spaces.Box(
-            low=np.asarray([0.0, 0.0, 0.0, -self.project_config.road_length,
-                            -100.0, -self.project_config.road_length, -100.0,
-                            0.0,], dtype=np.float32,
-                           ),
-            high=np.asarray([100.0, 1.0, 1.0, self.project_config.road_length,
-                             100.0, self.project_config.road_length, 100.0,
-                             float(max(self.project_config.background_vehicle_counts)),
-                             ], dtype=np.float32,
-                            ), dtype=np.float32,)
+            low=np.asarray(
+                [
+                    0.0,
+                    0.0,
+                    0.0,
+                    -self.project_config.road_length,
+                    -100.0,
+                    -self.project_config.road_length,
+                    -100.0,
+                    0.0,
+                ],
+                dtype=np.float32,
+            ),
+            high=np.asarray(
+                [
+                    100.0,
+                    1.0,
+                    1.0,
+                    self.project_config.road_length,
+                    100.0,
+                    self.project_config.road_length,
+                    100.0,
+                    float(max(self.project_config.background_vehicle_counts)),
+                ],
+                dtype=np.float32,
+            ),
+            dtype=np.float32,
+        )
 
     def project_observation_space(self) -> gym.spaces.Box:
-        """Return observation space w/o requiring a built road"""
+        """Return the observation space without requiring a built road."""
 
-        return gym.spaces.Box(low=np.asarray(
-            [0.0, 0.0, 0.0, -self.project_config.road_length, -100.0,
-             -self.project_config.road_length, -100.0, 0.0,], dtype=np.float32,),
-            high=np.asarray([100.0, 1.0, 1.0, self.project_config.road_length,
-                             100.0, self.project_config.road_length, 100.0,
-                             float(max(self.project_config.background_vehicle_counts)),
-                             ], dtype=np.float32,
-                            ), dtype=np.float32,)
+        return gym.spaces.Box(
+            low=np.asarray(
+                [
+                    0.0,
+                    0.0,
+                    0.0,
+                    -self.project_config.road_length,
+                    -100.0,
+                    -self.project_config.road_length,
+                    -100.0,
+                    0.0,
+                ],
+                dtype=np.float32,
+            ),
+            high=np.asarray(
+                [
+                    100.0,
+                    1.0,
+                    1.0,
+                    self.project_config.road_length,
+                    100.0,
+                    self.project_config.road_length,
+                    100.0,
+                    float(max(self.project_config.background_vehicle_counts)),
+                ],
+                dtype=np.float32,
+            ),
+            dtype=np.float32,
+        )
 
     def _reset(self) -> None:
-        """Create road and deterministic actors for current episode"""
+        """Create the road and deterministic actors for the current episode."""
 
         self._elapsed_steps = 0
         self._lane_change_attempted = False
         self._behaviors = {}
         self._last_safety_status = None
+        self._merge_success = False
+        self._deadline_failed = False
         episode_seed = self.np_random.integers(0, 2**32 - 1, dtype=np.uint32).item()
         self._episode_seed = int(episode_seed)
-        self.current_layout = self.scenario_generator.generate(self.scenario_request,
-                                                               seed=self._episode_seed,)
+        self.current_layout = self.scenario_generator.generate(
+            self.scenario_request,
+            seed=self._episode_seed,
+        )
         self._create_road()
         self._create_vehicles(self.current_layout)
         self._last_safety_status = self._evaluate_safety()
@@ -146,14 +199,20 @@ class LaneChangeEnv(AbstractEnv):
     def _create_road(self) -> None:
         network = RoadNetwork()
         for lane_index in range(self.project_config.lanes_count):
-            network.add_lane("start", "end",
+            network.add_lane(
+                "start",
+                "end",
                 StraightLane(
                     [0.0, lane_index * self.project_config.lane_width],
                     [self.project_config.road_length, lane_index * self.project_config.lane_width],
                     width=self.project_config.lane_width,
                 ),
             )
-        self.road = Road(network=network, np_random=self.np_random, record_history=False,)
+        self.road = Road(
+            network=network,
+            np_random=self.np_random,
+            record_history=False,
+        )
 
     def _create_vehicles(self, layout: ScenarioLayout) -> None:
         if self.road is None:
@@ -163,12 +222,19 @@ class LaneChangeEnv(AbstractEnv):
             lane = self.road.network.get_lane(("start", "end", actor.lane_index))
             vehicle_class = (
                 ControlledVehicle
-                if actor.vehicle_id == "ego" or actor.behavior_name == "incoming_merge"
+                if actor.vehicle_id == "ego"
+                or actor.behavior_name in {"incoming_merge", "time_critical_merge"}
                 else Vehicle
             )
             vehicle = vehicle_class.make_on_lane(
-                self.road, ("start", "end", actor.lane_index,),
-                longitudinal=actor.longitudinal_position, speed=actor.speed,
+                self.road,
+                (
+                    "start",
+                    "end",
+                    actor.lane_index,
+                ),
+                longitudinal=actor.longitudinal_position,
+                speed=actor.speed,
             )
             vehicle.vehicle_id = actor.vehicle_id
             self.road.vehicles.append(vehicle)
@@ -227,9 +293,26 @@ class LaneChangeEnv(AbstractEnv):
         self._simulate(action=None)
         observation = self.observation_type.observe()
         reward = float(self._reward(project_action))
+        self._last_safety_status = self._evaluate_safety()
+        if self._is_time_critical_merge():
+            window_start = self.current_layout.merge_window_start_step
+            window_end = self.current_layout.merge_window_end_step
+            in_merge_window = bool(
+                window_start is not None
+                and window_end is not None
+                and window_start <= self._elapsed_steps <= window_end
+            )
+            self._merge_success = bool(
+                self._last_safety_status.safe_lane_change and in_merge_window
+            )
+            deadline = self.current_layout.merge_deadline_steps
+            self._deadline_failed = bool(
+                deadline is not None
+                and self._elapsed_steps >= deadline
+                and not self._merge_success
+            )
         terminated = bool(self._is_terminated())
         truncated = bool(self._is_truncated())
-        self._last_safety_status = self._evaluate_safety()
         info = self._info(observation, project_action)
         return observation, reward, terminated, truncated, info
 
@@ -255,16 +338,24 @@ class LaneChangeEnv(AbstractEnv):
         return float(max(-1.0, 1.0 - speed_error / max(self.project_config.ego_speed, 1.0)))
 
     def _is_terminated(self) -> bool:
-        """Terminate on a collision."""
+        """Terminate on collision or completion/failure of a timed merge."""
 
-        return bool(self.vehicle and self.vehicle.crashed)
+        return bool(
+            self.vehicle
+            and (
+                self.vehicle.crashed
+                or self._merge_success
+                or self._deadline_failed
+            )
+        )
 
     def _is_truncated(self) -> bool:
         """Truncate after the configured episode duration."""
 
-        max_steps = int(
-            self.project_config.episode_duration_seconds * self.project_config.policy_frequency
-        )
+        duration = self.project_config.episode_duration_seconds
+        if self._is_time_critical_merge():
+            duration = self.project_config.time_critical_episode_duration_seconds
+        max_steps = int(duration * self.project_config.policy_frequency)
         return self._elapsed_steps >= max_steps
 
     def _info(self, obs: np.ndarray, action: int | None = None) -> dict[str, Any]:
@@ -287,6 +378,19 @@ class LaneChangeEnv(AbstractEnv):
             "lane_change_completed": safety.lane_change_completed,
             "safe_lane_change": safety.safe_lane_change,
         }
+        if self._is_time_critical_merge():
+            info.update(
+                {
+                    "deadline_failure": self._deadline_failed,
+                    "merge_success": self._merge_success,
+                    "task_success": self._merge_success,
+                    "unsafe_lane_change": bool(
+                        self._lane_change_attempted
+                        and safety.lane_change_completed
+                        and not self._merge_success
+                    ),
+                }
+            )
         return info
 
     def debug_hidden_state(self) -> HiddenState:
@@ -314,6 +418,11 @@ class LaneChangeEnv(AbstractEnv):
             relative_speed=self.current_layout.relative_speed,
             background_vehicle_count=self.current_layout.background_vehicle_count,
             vehicles=vehicles,
+            front_intent=self.current_layout.front_intent,
+            rear_intent=self.current_layout.rear_intent,
+            merge_deadline_steps=self.current_layout.merge_deadline_steps,
+            merge_window_start_step=self.current_layout.merge_window_start_step,
+            merge_window_end_step=self.current_layout.merge_window_end_step,
         )
 
     def create_communication_channel(self) -> CommunicationChannel:
@@ -345,11 +454,19 @@ class LaneChangeEnv(AbstractEnv):
         vehicles_by_id = {
             str(getattr(vehicle, "vehicle_id", "")): vehicle for vehicle in self.road.vehicles
         }
-        conflict_actor = self.current_layout.conflict_vehicle
-        if self.current_layout.conflict_role is role:
+        if self._is_time_critical_merge():
+            conflict_actor = (
+                self.current_layout.front_conflict_vehicle
+                if role is ConflictRole.FRONT
+                else self.current_layout.rear_conflict_vehicle
+            )
             selected_vehicle = vehicles_by_id.get(conflict_actor.vehicle_id)
         else:
-            selected_vehicle = self._nearest_target_lane_vehicle(role)
+            conflict_actor = self.current_layout.conflict_vehicle
+            if self.current_layout.conflict_role is role:
+                selected_vehicle = vehicles_by_id.get(conflict_actor.vehicle_id)
+            else:
+                selected_vehicle = self._nearest_target_lane_vehicle(role)
 
         if selected_vehicle is None:
             return NeighborResponse(
@@ -411,6 +528,14 @@ class LaneChangeEnv(AbstractEnv):
             is_ego=str(getattr(vehicle, "vehicle_id", "")) == "ego",
             conflict_type=actor.conflict_type if actor is not None else None,
             target_lane_index=actor.target_lane_index if actor is not None else None,
+            conflict_role=actor.conflict_role if actor is not None else None,
+            intent=actor.intent if actor is not None else None,
+        )
+
+    def _is_time_critical_merge(self) -> bool:
+        return bool(
+            self.current_layout
+            and self.current_layout.conflict_type is ConflictType.TIME_CRITICAL_MERGE
         )
 
     def observe(self) -> np.ndarray:

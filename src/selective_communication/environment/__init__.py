@@ -14,7 +14,7 @@ from .reward_calculator import RewardCalculator
 from .rollouts import collect_episode, random_policy
 from .safety_checker import SafetyChecker, SafetyStatus
 from .scenario_generator import ScenarioGenerator
-from .vehicle_behaviors import NeighborBehavior
+from .vehicle_behaviors import NeighborBehavior, TimeCriticalMergeBehavior
 
 __all__ = [
     "LaneChangeEnv",
@@ -26,6 +26,7 @@ __all__ = [
     "ObservationBuilder",
     "NeighborResponse",
     "NeighborBehavior",
+    "TimeCriticalMergeBehavior",
     "RequestLimitError",
     "RewardCalculator",
     "SafetyChecker",

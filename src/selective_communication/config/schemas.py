@@ -37,6 +37,13 @@ class EnvironmentConfig:
         ConflictType.CLOSING_GAP,
         ConflictType.INCOMING_MERGE,
     )
+    time_critical_episode_duration_seconds: float = 8.0
+    merge_deadline_steps: int = 5
+    merge_window_start: int = 0
+    merge_window_end: int = 5
+    successful_merge_reward: float = 3.0
+    deadline_failure_penalty: float = 3.0
+    unsafe_lane_change_penalty: float = 5.0
 
     def __post_init__(self) -> None:
         if self.lanes_count != 2:
@@ -55,6 +62,16 @@ class EnvironmentConfig:
             raise ValueError("background vehicle counts must be non-negative")
         if self.episode_duration_seconds <= 0:
             raise ValueError("episode_duration_seconds must be positive")
+        if self.time_critical_episode_duration_seconds <= 0:
+            raise ValueError("time_critical_episode_duration_seconds must be positive")
+        if self.merge_deadline_steps <= 0:
+            raise ValueError("merge_deadline_steps must be positive")
+        if self.merge_window_start < 0:
+            raise ValueError("merge_window_start must be non-negative")
+        if self.merge_window_end < self.merge_window_start:
+            raise ValueError("merge_window_end must not precede the window start")
+        if self.merge_window_end > self.merge_deadline_steps:
+            raise ValueError("merge_window_end must not exceed the merge deadline")
         if self.simulation_frequency <= 0 or self.policy_frequency <= 0:
             raise ValueError("simulation_frequency and policy_frequency must be positive")
         if self.simulation_frequency < self.policy_frequency:
@@ -76,6 +93,9 @@ class EnvironmentConfig:
             or self.collision_penalty < 0
             or self.ttc_violation_penalty < 0
             or self.gap_violation_penalty < 0
+            or self.successful_merge_reward < 0
+            or self.deadline_failure_penalty < 0
+            or self.unsafe_lane_change_penalty < 0
         ):
             raise ValueError("reward magnitudes must be non-negative")
         if not self.conflict_types:
@@ -105,6 +125,18 @@ class EnvironmentConfig:
         result["background_vehicle_counts"] = list(self.background_vehicle_counts)
         return result
 
+    @property
+    def merge_window_start_step(self) -> int:
+        """Backward-compatible name for the configured merge-window start."""
+
+        return self.merge_window_start
+
+    @property
+    def merge_window_end_step(self) -> int:
+        """Backward-compatible name for the configured merge-window end."""
+
+        return self.merge_window_end
+
     @classmethod
     def from_mapping(cls, values: dict[str, Any]) -> "EnvironmentConfig":
         """Construct a validated config from JSON/YAML-like data."""
@@ -122,4 +154,10 @@ class EnvironmentConfig:
                 item if isinstance(item, ConflictType) else ConflictType(item)
                 for item in data["conflict_types"]
             )
+        # Accept the earlier internal spelling while writing the public schema
+        # with the concise names used by the scenario specification.
+        if "merge_window_start_step" in data and "merge_window_start" not in data:
+            data["merge_window_start"] = data.pop("merge_window_start_step")
+        if "merge_window_end_step" in data and "merge_window_end" not in data:
+            data["merge_window_end"] = data.pop("merge_window_end_step")
         return cls(**data)

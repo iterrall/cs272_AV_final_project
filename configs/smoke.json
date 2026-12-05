@@ -24,6 +24,7 @@
   "gap_violation_penalty": 0.1,
   "conflict_types": [
     "closing_gap",
-    "incoming_merge"
+    "incoming_merge",
+    "time_critical_merge"
   ]
 }

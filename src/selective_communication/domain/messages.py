@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import ClassVar
 
-from .enums import ConflictType, DistanceBin, GapTrend
+from .enums import ConflictType, DistanceBin, GapTrend, NeighborIntent
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,12 +20,19 @@ class Message:
     distance_bin: DistanceBin | None = None
     gap_trend: GapTrend | None = None
     is_unknown: bool = False
+    intent: NeighborIntent | None = None
 
     ENCODED_WIDTH: ClassVar[int] = 6
     _CONFLICT_CODES: ClassVar[dict[ConflictType, int]] = {
         ConflictType.NO_CONFLICT: 0,
         ConflictType.CLOSING_GAP: 1,
         ConflictType.INCOMING_MERGE: 2,
+    }
+    _INTENT_CODES: ClassVar[dict[NeighborIntent, int]] = {
+        NeighborIntent.YIELD: 0,
+        NeighborIntent.MAINTAIN: 1,
+        NeighborIntent.ACCELERATE: 2,
+        NeighborIntent.LANE_CHANGE: 3,
     }
     _DISTANCE_CODES: ClassVar[dict[DistanceBin, int]] = {
         DistanceBin.NEAR: 0,
@@ -42,12 +49,25 @@ class Message:
         if self.is_unknown:
             if self.conflict_type is not ConflictType.NO_CONFLICT:
                 raise ValueError("An unknown message cannot contain a conflict type")
+            if (
+                self.distance_bin is not None
+                or self.gap_trend is not None
+                or self.intent is not None
+            ):
+                raise ValueError("An unknown message cannot contain distance, trend, or intent")
+            return
+
+        if self.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            if self.intent is None:
+                raise ValueError("Time-critical merge messages require an intent")
             if self.distance_bin is not None or self.gap_trend is not None:
-                raise ValueError("An unknown message cannot contain distance or trend")
+                raise ValueError("Time-critical merge messages do not use distance or trend")
             return
 
         if self.distance_bin is None or self.gap_trend is None:
             raise ValueError("Known messages require a distance bin and gap trend")
+        if self.intent is not None:
+            raise ValueError("Only time-critical merge messages may contain an intent")
 
     @classmethod
     def unknown(cls) -> "Message":
@@ -69,13 +89,25 @@ class Message:
             gap_trend=gap_trend,
         )
 
+    @classmethod
+    def time_critical(cls, intent: NeighborIntent | str) -> "Message":
+        """Return a truthful compact reply carrying one hidden merge intent."""
+
+        return cls(
+            conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+            intent=(intent if isinstance(intent, NeighborIntent) else NeighborIntent(intent)),
+        )
+
     @property
     def bit_count(self) -> int:
         """Return a fixed-width estimate for the compact message.
 
         Two bits are allocated to each of conflict type, distance, and trend. The
-        reserved conflict code ``3`` represents ``UNKNOWN_MESSAGE``. Thus the
-        unknown message remains distinct from a known ``NO_CONFLICT`` message.
+        conflict code ``3`` is reserved for unknown messages and the
+        time-critical merge extension. Unknown uses distance code ``0`` while a
+        time-critical reply uses distance code ``3`` and stores its intent in
+        the trend field. This preserves the six-bit format used by earlier
+        datasets while adding four intent values.
         """
 
         return self.ENCODED_WIDTH
@@ -85,6 +117,9 @@ class Message:
 
         if self.is_unknown:
             conflict_code, distance_code, trend_code = 3, 0, 0
+        elif self.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            conflict_code, distance_code = 3, 3
+            trend_code = self._INTENT_CODES[self.intent]
         else:
             conflict_code = self._CONFLICT_CODES[self.conflict_type]
             distance_code = self._DISTANCE_CODES[self.distance_bin]
@@ -106,7 +141,17 @@ class Message:
         distance_code = (packed >> 2) & 0b11
         trend_code = packed & 0b11
         if conflict_code == 3:
-            return cls.unknown()
+            if distance_code == 0 and trend_code == 0:
+                return cls.unknown()
+            if distance_code == 3:
+                try:
+                    intent = next(
+                        item for item, code in cls._INTENT_CODES.items() if code == trend_code
+                    )
+                except StopIteration as error:
+                    raise ValueError("Message contains a reserved intent code") from error
+                return cls.time_critical(intent)
+            raise ValueError("Message contains a reserved conflict category code")
         try:
             conflict_type = next(
                 item for item, code in cls._CONFLICT_CODES.items() if code == conflict_code
@@ -131,4 +176,5 @@ class Message:
             "distance_bin": self.distance_bin.name if self.distance_bin is not None else None,
             "gap_trend": self.gap_trend.name if self.gap_trend is not None else None,
             "is_unknown": self.is_unknown,
+            "intent": self.intent.value if self.intent is not None else None,
         }

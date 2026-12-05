@@ -9,6 +9,7 @@ class ConflictType(StrEnum):
     NO_CONFLICT = "no_conflict"
     CLOSING_GAP = "closing_gap"
     INCOMING_MERGE = "incoming_merge"
+    TIME_CRITICAL_MERGE = "time_critical_merge"
 
 
 class ConflictRole(StrEnum):
@@ -16,6 +17,15 @@ class ConflictRole(StrEnum):
 
     FRONT = "front"
     REAR = "rear"
+
+
+class NeighborIntent(StrEnum):
+    """Hidden intent used by the time-critical merge scenario."""
+
+    YIELD = "yield"
+    MAINTAIN = "maintain"
+    ACCELERATE = "accelerate"
+    LANE_CHANGE = "lane_change"
 
 
 class TrafficDensity(StrEnum):

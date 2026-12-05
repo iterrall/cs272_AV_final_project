@@ -1,10 +1,6 @@
 # Selective Vehicle-to-Vehicle Communication
 
-Phase 0–13 implementation for the CS 272 reinforcement-learning final project.
-
-The project includes reproducible communication baselines, a random-driving
-baseline, held-out world-model evaluation, an optional PPO request policy,
-and report-ready full evaluation sweeps.
+Phase 0–16 implementation for the CS 272 reinforcement-learning final project.
 
 The current prototype provides:
 
@@ -29,6 +25,13 @@ The current prototype provides:
   reproducible training, and metadata-rich checkpoints; and
 - a random-shooting latent MPC planner that executes one action and replans
   on every decision step, with explicit unknown-message handling; and
+- a seeded random-driving baseline and a common-seed evaluation runner;
+- held-out world-model evaluation with one-step, safety-head, termination-head,
+  and imagined-versus-realized rollout metrics;
+- an optional local-observation-only PPO request policy with frozen-world-model
+  training support, checkpoints, and training manifests; and
+- cost/conflict/density sweeps with raw JSON/CSV artifacts, aggregate tables,
+  and report-ready plots; and
 - a smoke-test CLI; and
 - unit and integration tests for scenario properties, driving behavior, safety outcomes,
   and partial observability.
@@ -53,6 +56,12 @@ training or using the learned MPC planner:
 uv sync --extra dev --extra ml
 ```
 
+For the full evaluation plots, also install the optional analysis dependency:
+
+```bash
+uv sync --extra dev --extra ml --extra analysis
+```
+
 Using an existing virtual environment:
 
 ```bash
@@ -63,10 +72,9 @@ python -m selective_communication.cli.smoke_test
 
 ## Current scope
 
-The current implementation stops before RL request-policy training and final evaluation.
 The free-oracle experiment must demonstrate a measurable safety gap before interpreting a
-learned request policy. Phases 12–13 provide the optional world model and driving planner;
-Phases 14–16 remain future work.
+learned request policy. PyTorch, world-model training, PPO training, and plotting are
+optional so that the lightweight environment tests remain runnable without ML packages.
 
 The physical environment uses structured kinematic observations and a small project-owned
 driving action enum. HighwayEnv-specific action IDs are isolated inside the environment
@@ -169,9 +177,13 @@ assert comparison.oracle_improves_safety
 ```text
 src/selective_communication/
 ├── cli/
+├── agents/
 ├── config/
+├── data/
 ├── domain/
-└── environment/
+├── environment/
+├── evaluation/
+└── world_model/
 ```
 
 ## Reproducibility
@@ -268,29 +280,8 @@ action = planner.plan(local_observation, reply_message_or_none)
 Passing `None` to `plan` explicitly uses the reserved unknown-message encoding. The planner
 never receives `HiddenState` or scenario metadata.
 
-
-## Full communication baseline
-
-The full-communication baseline is an upper-bound information benchmark. It receives
-both the front and rear replies every decision step, charges both message costs, and
-records both replies and total transmitted bits.
-
-It is not subject to the normal one-request restriction because it intentionally
-represents unrestricted information access.
-
-## Random-driving baseline
-
-The random-driving baseline uses a private seeded random-number generator and selects
-one of the four driving actions:
-
-- KEEP_SPEED
-- ACCELERATE
-- DECELERATE
-- CHANGE_LANE
-
-It uses the same scenarios, seeds, episode limits, and metrics as MPC.
-
-## Held-out world-model evaluation
+Evaluate the checkpoint on a held-out test split. The split seed and fractions must match
+the training manifest used to create the checkpoint:
 
 ```bash
 uv run --no-sync selective-communication-evaluate-world-model \
@@ -303,15 +294,18 @@ uv run --no-sync selective-communication-evaluate-world-model \
   --output outputs/phase12/world_model_evaluation.json
 ```
 
-The evaluation reports:
-- held-out test loss;
-- latent prediction MSE;
-- reward prediction MSE;
-- collision, TTC, and gap safety metrics;
-- termination metrics;
-- imagined versus actual rollout reward;
-- per-seed metrics.
-PPO request-policy training
+The report contains held-out loss, latent and reward MSE, collision/TTC/gap safety-head
+accuracy, termination-head accuracy, per-seed imagined and simulator returns, and their
+absolute error. It uses the training-fitted normalizer and never uses scenario metadata as
+a model input.
+
+## Phase 13 request-policy training
+
+Train the small PPO request policy around a frozen planner/channel. With a world-model
+checkpoint, the driving planner is the frozen random-shooting MPC; without one, the CLI
+uses the deterministic heuristic planner for a CPU smoke run:
+
+```bash
 uv run --no-sync selective-communication-train-request-policy \
   --world-model-checkpoint outputs/phase12/checkpoints_with_test/world_model_best.pt \
   --checkpoint-dir outputs/phase13/request_policy \
@@ -319,14 +313,21 @@ uv run --no-sync selective-communication-train-request-policy \
   --episodes-per-update 8 \
   --max-steps 10 \
   --device cuda
+```
 
-The request policy receives only LocalObservation and selects exactly one of:
-- NO_REQUEST
-- ASK_FRONT
-- ASK_REAR
-The world model and driving planner are frozen during the initial request-policy
-training stage.
-Full evaluation
+The policy can select only `NO_REQUEST`, `ASK_FRONT`, or `ASK_REAR`. Its checkpoint and
+JSON manifest record the policy inputs, seed, loss history, and whether the world model was
+frozen. Communication cost is included in the request-policy reward while driving reward,
+communication cost, safety, and net reward remain separately logged.
+
+## Full evaluation and report artifacts
+
+Run all required baselines on identical scenario conditions and seeds. The default grid
+contains closing-gap, incoming-merge, and time-critical-merge conflicts, valid front/rear
+roles, low/medium/high traffic, both configured target-distance endpoints, both configured
+relative-speed endpoints, and the required communication costs.
+
+```bash
 uv run --no-sync selective-communication-evaluate \
   --world-model-checkpoint outputs/phase12/checkpoints_with_test/world_model_best.pt \
   --request-policy-checkpoint outputs/phase13/request_policy/request_policy_best.pt \
@@ -334,62 +335,63 @@ uv run --no-sync selective-communication-evaluate \
   --max-steps 10 \
   --output-dir outputs/final_evaluation \
   --device cuda
+```
 
-The default communication-cost sweep is:
-0.00, 0.01, 0.05, 0.10, 0.25
-
-Evaluation outputs include:
-- episodes.json
-- episodes.csv
-- aggregates.json
-- aggregates.csv
-- condition_aggregates.json
-- condition_aggregates.csv
-- evaluation_manifest.json
-- report-ready plots
-Generated outputs and checkpoints are ignored by Git.
-
-## `uv.lock`
-
-Do not manually copy or edit `uv.lock`. Regenerate it from the completed
-`pyproject.toml`:
+For a fast acceptance run, limit the scenario grid and omit the learned request policy:
 
 ```bash
-uv lock
+uv run --no-sync selective-communication-evaluate \
+  --seeds 7 8 \
+  --communication-costs 0.0 0.05 0.25 \
+  --limit-scenarios 4 \
+  --max-steps 3 \
+  --output-dir outputs/evaluation_smoke \
+  --no-plots
 ```
 
-Then install the normal dependencies:
-`uv sync --extra dev`
+The output directory contains `episodes.json`/`episodes.csv` and
+`per_seed.json`/`per_seed.csv` (one raw row per method/condition/seed),
+`aggregates.json`/`aggregates.csv` and condition-level
+`condition_aggregates.json`/`condition_aggregates.csv`, an exact
+`evaluation_manifest.json`, and four plots when plotting is enabled:
+`reward_vs_cost.png`, `collision_rate_vs_cost.png`, `task_success_vs_cost.png`, and
+`bits_vs_performance.png`. These generated outputs are ignored by Git. Compare methods at
+matched communication budgets; lower request count alone is not an improvement claim.
 
-For a machine with PyTorch and plotting support:
-```
-uv sync --extra dev --extra ml --extra analysis
-```
-If PyTorch was installed separately on the DGX server, use:
-```
-uv lock
-uv run --no-sync pytest -q
-uv run --no-sync ruff check src tests
+See `docs/EVALUATION.md` for metric definitions, lab adaptations, and a compact report-table
+workflow.
+
+## Time-critical merge scenario
+
+The time-critical scenario adds a deadline without lowering the safety threshold. It creates
+one front and one rear target-lane neighbor with identical initial kinematics; only their
+hidden intentions differ. Intentions are `yield`, `maintain`, `accelerate`, or `lane_change`.
+The local observation contains no intent label. A normal front/rear query returns a truthful
+six-bit intent message, while the explicit full-communication benchmark receives both replies
+and pays for both. The oracle can inspect the complete hidden state only through the debug
+boundary.
+
+Use a longer episode and an explicit request when testing it directly:
+
+```python
+from selective_communication.config.schemas import EnvironmentConfig
+from selective_communication.domain.enums import ConflictRole, ConflictType, NeighborIntent
+from selective_communication.environment.lane_change_env import LaneChangeEnv
+from selective_communication.environment.scenario_generator import ScenarioRequest
+
+config = EnvironmentConfig(time_critical_episode_duration_seconds=8.0)
+request = ScenarioRequest(
+    conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+    conflict_role=ConflictRole.FRONT,
+    target_distance=20.0,
+    relative_speed=0.0,
+    front_intent=NeighborIntent.YIELD,
+    rear_intent=NeighborIntent.ACCELERATE,
+    merge_deadline_steps=5,
+)
+env = LaneChangeEnv(config, scenario_request=request)
 ```
 
-Verify the implementation
-From the repository root:
-
-```
-uv lock
-uv run --no-sync pytest -q
-uv run --no-sync ruff check src tests
-
-uv run --no-sync selective-communication-smoke \
-  --steps 3 \
-  --seed 7
-```
-If PyTorch is installed:
-```
-uv run --no-sync pytest -q \
-  tests/unit/test_world_model.py \
-  tests/unit/test_world_model_evaluation.py \
-  tests/integration/test_phase12_13.py \
-  tests/integration/test_request_policy_rl.py
-```
-The PyTorch-dependent tests are skipped automatically when torch is unavailable.
+Time-critical results add deadline-failure, merge-success, unsafe-lane-change, front-request,
+and rear-request fields to raw and aggregate evaluation outputs. Scenario labels remain
+experiment metadata and are never passed as learned-policy inputs.

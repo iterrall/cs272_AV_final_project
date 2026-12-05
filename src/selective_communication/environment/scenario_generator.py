@@ -5,7 +5,12 @@ from dataclasses import dataclass
 import numpy as np
 
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.enums import ConflictRole, ConflictType, TrafficDensity
+from selective_communication.domain.enums import (
+    ConflictRole,
+    ConflictType,
+    NeighborIntent,
+    TrafficDensity,
+)
 from selective_communication.domain.states import ScenarioActor, ScenarioLayout
 
 
@@ -19,6 +24,14 @@ class ScenarioRequest:
     relative_speed: float | None = None
     background_vehicle_count: int | None = None
     traffic_density: TrafficDensity | str | None = None
+    front_intent: NeighborIntent | str | None = None
+    rear_intent: NeighborIntent | str | None = None
+    merge_deadline_steps: int | None = None
+    merge_window_start: int | None = None
+    merge_window_end: int | None = None
+    # Legacy aliases retained for notebooks created during the first extension.
+    merge_window_start_step: int | None = None
+    merge_window_end_step: int | None = None
 
 
 class ScenarioGenerator:
@@ -40,7 +53,11 @@ class ScenarioGenerator:
         rng = np.random.default_rng(seed) if seed is not None else self._rng
 
         conflict_type = request.conflict_type or self._choose_conflict_type(rng)
+        if not isinstance(conflict_type, ConflictType):
+            conflict_type = ConflictType(conflict_type)
         conflict_role = request.conflict_role or self._choose_conflict_role(conflict_type, rng)
+        if not isinstance(conflict_role, ConflictRole):
+            conflict_role = ConflictRole(conflict_role)
         target_distance = (
             request.target_distance
             if request.target_distance is not None
@@ -66,12 +83,26 @@ class ScenarioGenerator:
             raise ValueError("closing_gap scenarios require a rear conflict vehicle")
 
         ego_position = self.config.ego_initial_position
+        conflict_speed = max(0.0, self.config.ego_speed + relative_speed)
+
+        if conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            return self._time_critical_layout(
+                request=request,
+                rng=rng,
+                conflict_role=conflict_role,
+                target_distance=target_distance,
+                relative_speed=relative_speed,
+                background_count=background_count,
+                density=density,
+                ego_position=ego_position,
+                conflict_speed=conflict_speed,
+            )
+
         conflict_position = (
             ego_position + target_distance
             if conflict_role is ConflictRole.FRONT
             else ego_position - target_distance
         )
-        conflict_speed = max(0.0, self.config.ego_speed + relative_speed)
 
         if conflict_type is ConflictType.INCOMING_MERGE:
             conflict_lane_index = 1 - self.config.target_lane_index
@@ -98,6 +129,7 @@ class ScenarioGenerator:
                 conflict_type=conflict_type,
                 target_lane_index=conflict_target_lane_index,
                 behavior_name=behavior_name,
+                conflict_role=conflict_role,
             ),
         ]
 
@@ -112,6 +144,114 @@ class ScenarioGenerator:
             background_vehicle_count=background_count,
             traffic_density=density,
         )
+
+    def _time_critical_layout(
+        self,
+        *,
+        request: ScenarioRequest,
+        rng: np.random.Generator,
+        conflict_role: ConflictRole,
+        target_distance: float,
+        relative_speed: float,
+        background_count: int,
+        density: TrafficDensity,
+        ego_position: float,
+        conflict_speed: float,
+    ) -> ScenarioLayout:
+        """Create paired front/rear actors with geometry independent of intent."""
+
+        front_intent = self._intent_or_random(request.front_intent, rng)
+        rear_intent = self._intent_or_random(request.rear_intent, rng)
+        deadline_was_overridden = request.merge_deadline_steps is not None
+        deadline = (
+            self.config.merge_deadline_steps
+            if not deadline_was_overridden
+            else int(request.merge_deadline_steps)
+        )
+        requested_window_start = (
+            request.merge_window_start
+            if request.merge_window_start is not None
+            else request.merge_window_start_step
+        )
+        window_start = (
+            self.config.merge_window_start
+            if requested_window_start is None
+            else int(requested_window_start)
+        )
+        requested_window_end = (
+            request.merge_window_end
+            if request.merge_window_end is not None
+            else request.merge_window_end_step
+        )
+        window_end = (
+            deadline
+            if requested_window_end is None and deadline_was_overridden
+            else self.config.merge_window_end_step
+            if requested_window_end is None
+            else int(requested_window_end)
+        )
+        if deadline <= 0:
+            raise ValueError("merge_deadline_steps must be positive")
+        if window_start < 0 or window_end < window_start or window_end > deadline:
+            raise ValueError("merge window must lie within the merge deadline")
+
+        target_lane = self.config.target_lane_index
+        actors = [
+            ScenarioActor(
+                vehicle_id="ego",
+                lane_index=0,
+                longitudinal_position=ego_position,
+                speed=self.config.ego_speed,
+            ),
+            ScenarioActor(
+                vehicle_id="conflict-front",
+                lane_index=target_lane,
+                longitudinal_position=ego_position + target_distance,
+                speed=conflict_speed,
+                is_conflict_vehicle=True,
+                conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+                behavior_name="time_critical_merge",
+                conflict_role=ConflictRole.FRONT,
+                intent=front_intent,
+            ),
+            ScenarioActor(
+                vehicle_id="conflict-rear",
+                lane_index=target_lane,
+                longitudinal_position=ego_position - target_distance,
+                speed=conflict_speed,
+                is_conflict_vehicle=True,
+                conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+                behavior_name="time_critical_merge",
+                conflict_role=ConflictRole.REAR,
+                intent=rear_intent,
+            ),
+        ]
+        actors.extend(self._background_actors(background_count, rng, ego_position))
+        return ScenarioLayout(
+            conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+            conflict_role=conflict_role,
+            target_lane_index=target_lane,
+            actors=tuple(actors),
+            target_distance=target_distance,
+            relative_speed=relative_speed,
+            background_vehicle_count=background_count,
+            traffic_density=density,
+            front_intent=front_intent,
+            rear_intent=rear_intent,
+            merge_deadline_steps=deadline,
+            merge_window_start_step=window_start,
+            merge_window_end_step=window_end,
+        )
+
+    @staticmethod
+    def _intent_or_random(
+        intent: NeighborIntent | str | None,
+        rng: np.random.Generator,
+    ) -> NeighborIntent:
+        if intent is not None:
+            return intent if isinstance(intent, NeighborIntent) else NeighborIntent(intent)
+        values = tuple(NeighborIntent)
+        return values[int(rng.integers(0, len(values)))]
 
     def _choose_conflict_type(
         self,

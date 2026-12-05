@@ -23,6 +23,11 @@ The final evaluation is split into three layers:
 | `rl_request_policy` | PPO no/front/rear request | MPC |
 | `random_driving` | no request | seeded random driving action |
 
+The default scenario grid also includes `time_critical_merge`. It uses paired front and rear
+neighbors, a configurable merge window/deadline, and hidden `yield`, `maintain`, `accelerate`,
+or `lane_change` intentions. The paired actors have the same initial kinematics across intent
+conditions, so the intent cannot be inferred from the initial local observation.
+
 Full communication is an upper-bound information benchmark. It calls the dedicated
 `request_all()` channel operation, keeps both response bit vectors in the trajectory, and
 charges `2 * communication_cost` per decision window. The normal request policies still
@@ -40,6 +45,12 @@ use the one-request limit.
   reported separately from driving performance.
 - `rollout_reward_mae`: absolute difference between imagined driving reward and the
   simulator's realized driving reward on each held-out test episode.
+- `deadline_failure_rate`: fraction of episodes that reached the time-critical merge deadline
+  without a successful in-window lane change.
+- `merge_success_rate`: fraction of episodes that completed the time-critical merge safely
+  within its configured window.
+- `front_requests` and `rear_requests`: request direction counts, reported separately so a
+  selective policy can be compared with full communication at the same budget.
 
 Scenario labels are present in raw experiment rows for grouping and plots. They are not
 inputs to either the request policy or the world model.

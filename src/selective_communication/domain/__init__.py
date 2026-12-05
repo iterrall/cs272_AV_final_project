@@ -1,7 +1,14 @@
 """Typed domain objects shared by the environment and future agents."""
 
 from .actions import DrivingAction, RequestAction
-from .enums import ConflictRole, ConflictType, DistanceBin, GapTrend, TrafficDensity
+from .enums import (
+    ConflictRole,
+    ConflictType,
+    DistanceBin,
+    GapTrend,
+    NeighborIntent,
+    TrafficDensity,
+)
 from .experience import DecisionEpisodeTrajectory, DecisionTransition
 from .messages import Message
 from .metrics import EpisodeMetrics, RewardBreakdown, StepMetrics
@@ -15,6 +22,7 @@ __all__ = [
     "DistanceBin",
     "DrivingAction",
     "GapTrend",
+    "NeighborIntent",
     "TrafficDensity",
     "HiddenState",
     "LocalObservation",

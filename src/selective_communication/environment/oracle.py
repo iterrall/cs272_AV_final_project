@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.enums import DistanceBin, GapTrend
+from selective_communication.domain.enums import ConflictType, DistanceBin, GapTrend
 from selective_communication.domain.messages import Message
 from selective_communication.domain.states import HiddenState
 
@@ -33,6 +33,11 @@ class OracleInformationProvider:
         """Convert true conflict information into a free oracle message."""
 
         hidden = self.hidden_state()
+        if hidden.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            intent = hidden.front_intent or hidden.rear_intent
+            if intent is None:
+                raise RuntimeError("Time-critical hidden state has no neighbor intent")
+            return Message.time_critical(intent)
         if hidden.target_distance <= self.config.safe_gap_threshold:
             distance_bin = DistanceBin.NEAR
         elif hidden.target_distance <= 2 * self.config.safe_gap_threshold:
@@ -49,4 +54,15 @@ class OracleInformationProvider:
             conflict_type=hidden.conflict_type,
             distance_bin=distance_bin,
             gap_trend=gap_trend,
+        )
+
+    def intent_messages(self) -> tuple[Message, Message]:
+        """Return front and rear truth for an explicit oracle experiment."""
+
+        hidden = self.hidden_state()
+        if hidden.front_intent is None or hidden.rear_intent is None:
+            raise ValueError("The current hidden state does not contain paired intents")
+        return (
+            Message.time_critical(hidden.front_intent),
+            Message.time_critical(hidden.rear_intent),
         )

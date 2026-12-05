@@ -36,6 +36,16 @@ class OracleComparison:
             or self.oracle.gap_violation_count < self.no_information.gap_violation_count
         )
 
+    @property
+    def oracle_improves_task_without_more_collisions(self) -> bool:
+        """Whether hidden information adds task success without a collision cost."""
+
+        return bool(
+            self.oracle.task_success
+            and not self.no_information.task_success
+            and self.oracle.collision_count <= self.no_information.collision_count
+        )
+
     def to_mapping(self) -> dict[str, Any]:
         """Return both metric sets for a reproducible experiment artifact."""
 
@@ -43,6 +53,9 @@ class OracleComparison:
             "no_information": self.no_information.to_mapping(),
             "oracle": self.oracle.to_mapping(),
             "oracle_improves_safety": self.oracle_improves_safety,
+            "oracle_improves_task_without_more_collisions": (
+                self.oracle_improves_task_without_more_collisions
+            ),
         }
 
 

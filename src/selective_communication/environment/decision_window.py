@@ -92,7 +92,7 @@ class DecisionCoordinator:
         metrics = StepMetrics(
             collision=bool(info["collision"]),
             safe_lane_change=bool(info["safe_lane_change"]),
-            task_success=bool(info["safe_lane_change"]),
+            task_success=bool(info.get("task_success", info["safe_lane_change"])),
             ttc_violation=bool(info["ttc_violation"]),
             gap_violation=bool(info["gap_violation"]),
             minimum_gap=float(info["minimum_gap"]),
@@ -105,6 +105,9 @@ class DecisionCoordinator:
             net_reward=breakdown.net_reward,
             requested_slots=request.requested_slots,
             full_communication=request.full_communication,
+            deadline_failure=bool(info.get("deadline_failure", False)),
+            merge_success=bool(info.get("merge_success", False)),
+            unsafe_lane_change=bool(info.get("unsafe_lane_change", False)),
         )
         public_info = dict(info)
         public_info.update(

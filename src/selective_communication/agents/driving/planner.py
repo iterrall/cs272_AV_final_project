@@ -6,8 +6,9 @@ import numpy as np
 
 from selective_communication.agents.interfaces import DrivingPlanner
 from selective_communication.domain.actions import DrivingAction
-from selective_communication.domain.enums import ConflictType
+from selective_communication.domain.enums import ConflictType, NeighborIntent
 from selective_communication.domain.messages import Message
+from selective_communication.domain.observations import LocalObservation
 from selective_communication.environment.communication_channel import NeighborResponse
 from selective_communication.environment.oracle import OracleInformationProvider
 
@@ -23,7 +24,17 @@ class HeuristicDrivingPlanner:
 
     def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
         self.messages_seen.append(message)
+        if message.is_unknown and self._visible_gap_is_ambiguous(observation):
+            return DrivingAction.DECELERATE
         return self.policy.select_action(observation)
+
+    def _visible_gap_is_ambiguous(self, observation: np.ndarray) -> bool:
+        local = LocalObservation.from_array(observation)
+        if local.ego_lane_index == local.target_lane_index:
+            return False
+        minimum_gap = min(local.target_front_distance, local.target_rear_distance)
+        threshold = self.policy.safe_gap_threshold
+        return threshold <= minimum_gap < 3.0 * threshold
 
 
 class MessageAwareSafetyPlanner:
@@ -35,6 +46,13 @@ class MessageAwareSafetyPlanner:
 
     def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
         self.messages_seen.append(message)
+        if message.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            return self._time_critical_action(message)
+        if message.is_unknown and self._visible_gap_is_ambiguous(observation):
+            # Without a reply, leave a larger margin around a time-critical
+            # merge. A truthful intent message can justify a timely decision,
+            # while the no-information baseline remains safety-first.
+            return DrivingAction.DECELERATE
         if message.conflict_type in (ConflictType.CLOSING_GAP, ConflictType.INCOMING_MERGE):
             return DrivingAction.DECELERATE
         return self.policy.select_action(observation)
@@ -48,12 +66,40 @@ class MessageAwareSafetyPlanner:
 
         messages = tuple(response.message for response in responses)
         self.messages_seen.extend(messages)
+        time_messages = tuple(
+            message
+            for message in messages
+            if message.conflict_type is ConflictType.TIME_CRITICAL_MERGE
+        )
+        if any(
+            message.intent in (NeighborIntent.ACCELERATE, NeighborIntent.LANE_CHANGE)
+            for message in time_messages
+        ):
+            return DrivingAction.DECELERATE
+        if any(message.intent is NeighborIntent.YIELD for message in time_messages):
+            return DrivingAction.CHANGE_LANE
         if any(
             message.conflict_type in (ConflictType.CLOSING_GAP, ConflictType.INCOMING_MERGE)
             for message in messages
         ):
             return DrivingAction.DECELERATE
         return self.policy.select_action(observation)
+
+    @staticmethod
+    def _time_critical_action(message: Message) -> DrivingAction:
+        if message.intent is NeighborIntent.YIELD:
+            return DrivingAction.CHANGE_LANE
+        if message.intent in (NeighborIntent.ACCELERATE, NeighborIntent.LANE_CHANGE):
+            return DrivingAction.DECELERATE
+        return DrivingAction.KEEP_SPEED
+
+    def _visible_gap_is_ambiguous(self, observation: np.ndarray) -> bool:
+        local = LocalObservation.from_array(observation)
+        if local.ego_lane_index == local.target_lane_index:
+            return False
+        return min(local.target_front_distance, local.target_rear_distance) < (
+            3.0 * self.policy.safe_gap_threshold
+        )
 
 
 class OracleSafetyPlanner:
@@ -65,6 +111,15 @@ class OracleSafetyPlanner:
 
     def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
         del observation, message
+        hidden = self.provider.hidden_state()
+        if hidden.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            front_intent = hidden.front_intent
+            rear_intent = hidden.rear_intent
+            if rear_intent in (NeighborIntent.ACCELERATE, NeighborIntent.LANE_CHANGE):
+                return DrivingAction.DECELERATE
+            if front_intent is NeighborIntent.YIELD:
+                return DrivingAction.CHANGE_LANE
+            return DrivingAction.KEEP_SPEED
         oracle_message = self.provider.conflict_message()
         self.messages_seen.append(oracle_message)
         if oracle_message.conflict_type in (

@@ -33,6 +33,7 @@ from selective_communication.data.collection import (
     RequestPolicyFactory,
     collect_decision_episode,
 )
+from selective_communication.domain.actions import RequestAction
 from selective_communication.domain.enums import ConflictRole, ConflictType, TrafficDensity
 from selective_communication.environment.scenario_generator import ScenarioRequest
 
@@ -75,7 +76,12 @@ def scenario_grid(
 ) -> tuple[ScenarioRequest, ...]:
     """Create the deterministic conflict/density/distance/speed evaluation grid."""
 
-    conflicts = tuple(conflict_types or config.conflict_types)
+    if conflict_types is None:
+        conflicts = tuple(config.conflict_types)
+        if ConflictType.TIME_CRITICAL_MERGE not in conflicts:
+            conflicts += (ConflictType.TIME_CRITICAL_MERGE,)
+    else:
+        conflicts = tuple(conflict_types)
     densities = tuple(traffic_densities or TrafficDensity)
     distances = tuple(
         float(value)
@@ -207,6 +213,13 @@ def _episode_row(
         "transmitted_bits": int(metrics.transmitted_bits),
         "communication_cost": float(metrics.communication_cost),
         "full_communication_slots": int(metrics.full_communication_count * 2),
+        "deadline_failures": int(metrics.deadline_failure_count),
+        "merge_successes": int(metrics.merge_success_count),
+        "unsafe_lane_changes": int(metrics.unsafe_lane_change_count),
+        "front_requests": int(
+            np.sum(episode.request_actions == int(RequestAction.ASK_FRONT))
+        ),
+        "rear_requests": int(np.sum(episode.request_actions == int(RequestAction.ASK_REAR))),
         **scenario,
     }
     return row
@@ -240,6 +253,11 @@ def _aggregate_rows(
         "transmitted_bits",
         "communication_cost",
         "full_communication_slots",
+        "deadline_failures",
+        "merge_successes",
+        "unsafe_lane_changes",
+        "front_requests",
+        "rear_requests",
     )
     for key, values in sorted(grouped.items(), key=lambda item: tuple(map(str, item[0]))):
         method, cost, *condition_values = key
@@ -249,6 +267,12 @@ def _aggregate_rows(
             "episode_count": len(values),
             "collision_rate": float(np.mean([row["collision"] for row in values])),
             "task_success_rate": float(np.mean([row["task_success"] for row in values])),
+            "deadline_failure_rate": float(
+                np.mean([row["deadline_failures"] > 0 for row in values])
+            ),
+            "merge_success_rate": float(
+                np.mean([row["merge_successes"] > 0 for row in values])
+            ),
         }
         aggregate.update(dict(zip(condition_fields, condition_values, strict=True)))
         for field in numeric_fields:
@@ -320,6 +344,19 @@ def run_evaluation(
                     ),
                     "target_distance": request.target_distance,
                     "relative_speed": request.relative_speed,
+                    "front_intent": (
+                        request.front_intent.value
+                        if hasattr(request.front_intent, "value")
+                        else request.front_intent
+                    ),
+                    "rear_intent": (
+                        request.rear_intent.value
+                        if hasattr(request.rear_intent, "value")
+                        else request.rear_intent
+                    ),
+                    "merge_deadline_steps": request.merge_deadline_steps,
+                    "merge_window_start": request.merge_window_start,
+                    "merge_window_end": request.merge_window_end,
                 }.items()
                 if value is not None
             }
@@ -332,6 +369,11 @@ def run_evaluation(
         "traffic_density",
         "target_distance",
         "relative_speed",
+        "front_intent",
+        "rear_intent",
+        "merge_deadline_steps",
+        "merge_window_start",
+        "merge_window_end",
     )
     return EvaluationRun(
         tuple(rows),
