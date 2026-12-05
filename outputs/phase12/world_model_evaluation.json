@@ -2,10 +2,10 @@
   "metrics": {
     "transition_count": 21,
     "episode_count": 7,
-    "test_loss": 2.40104079246521,
+    "test_loss": 2.401041030883789,
     "latent_prediction_mse": 0.04566940292716026,
-    "reward_prediction_mse": 1.106446623802185,
-    "safety_bce": 0.6145437955856323,
+    "reward_prediction_mse": 1.1064467430114746,
+    "safety_bce": 0.6145439147949219,
     "safety_accuracy": 0.9523809523809523,
     "collision_accuracy": 1.0,
     "ttc_violation_accuracy": 1.0,
@@ -14,9 +14,9 @@
     "termination_accuracy": 0.8095238095238095,
     "terminated_accuracy": 1.0,
     "truncated_accuracy": 0.6190476190476191,
-    "imagined_rollout_reward_mean": 1.1548602410725184,
+    "imagined_rollout_reward_mean": 1.1548602751323156,
     "actual_rollout_reward_mean": 4.235905579158238,
-    "rollout_reward_mae": 3.0810453380857195,
+    "rollout_reward_mae": 3.0810453040259227,
     "per_seed": [
       {
         "seed": 102,
@@ -35,9 +35,9 @@
       {
         "seed": 100,
         "steps": 3,
-        "imagined_reward": 1.168397068977356,
+        "imagined_reward": 1.1683971881866455,
         "actual_reward": 2.4573006629943848,
-        "reward_absolute_error": 1.2889035940170288
+        "reward_absolute_error": 1.2889034748077393
       },
       {
         "seed": 115,
@@ -56,9 +56,9 @@
       {
         "seed": 103,
         "steps": 3,
-        "imagined_reward": 1.2128044366836548,
+        "imagined_reward": 1.2128045558929443,
         "actual_reward": 5.792722225189209,
-        "reward_absolute_error": 4.579917788505554
+        "reward_absolute_error": 4.579917669296265
       },
       {
         "seed": 134,
