@@ -18,3 +18,4 @@ data/processed/
 *.ipynb_checkpoints/
 .coverage
 htmlcov/
+*.zip

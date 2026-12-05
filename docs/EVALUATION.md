@@ -1,0 +1,66 @@
+# Evaluation and handoff
+
+The final evaluation is split into three layers:
+
+1. `evaluation.world_model` evaluates a reloaded Phase 12 checkpoint on the held-out
+   episode split. It reports one-step latent/reward prediction, safety and termination
+   heads, and imagined versus realized driving reward.
+2. `agents.request_policy_rl` trains the Phase 13 PPO request policy. The policy sees only
+   `LocalObservation`; the planner, environment, channel, and world model are injected
+   dependencies. When a world model is supplied, its parameters are put in evaluation mode
+   and `requires_grad=False` before PPO training.
+3. `evaluation.runner` runs every method through the same episode collector and writes raw
+   per-episode rows before calculating aggregates or plots.
+
+## Methods
+
+| Method | Request behavior | Driving behavior |
+| --- | --- | --- |
+| `no_communication` | no request; unknown message | MPC when a checkpoint is supplied |
+| `full_communication` | front and rear replies every step; two costs | MPC using a deterministic reduction of both replies |
+| `random_request` | seeded no/front/rear request | MPC |
+| `planning_value` | local-kinematic analytic value score | MPC |
+| `rl_request_policy` | PPO no/front/rear request | MPC |
+| `random_driving` | no request | seeded random driving action |
+
+Full communication is an upper-bound information benchmark. It calls the dedicated
+`request_all()` channel operation, keeps both response bit vectors in the trajectory, and
+charges `2 * communication_cost` per decision window. The normal request policies still
+use the one-request limit.
+
+## Metric definitions
+
+- `driving_reward`: physical progress/task reward minus safety penalties.
+- `communication_cost`: the sum of all message costs in an episode.
+- `net_reward`: `driving_reward - communication_cost`.
+- `collision_rate`: fraction of episodes with at least one collision in aggregate rows.
+- `task_success_rate`: fraction of episodes with a safe lane-change success.
+- `travel_time_steps`: number of decision steps before termination/truncation.
+- `request_count`, `transmitted_bits`, and `full_communication_slots`: communication volume,
+  reported separately from driving performance.
+- `rollout_reward_mae`: absolute difference between imagined driving reward and the
+  simulator's realized driving reward on each held-out test episode.
+
+Scenario labels are present in raw experiment rows for grouping and plots. They are not
+inputs to either the request policy or the world model.
+
+## Recommended acceptance sequence
+
+```bash
+uv run --no-sync python -m pytest -q
+uv run --no-sync ruff check src tests
+uv run --no-sync selective-communication-smoke --steps 3 --seed 7
+```
+
+Then run held-out world-model evaluation, the small CPU PPO test, and a limited sweep before
+launching the full grid. Keep the exact seed list and configuration manifest with the
+results. Do not commit datasets, checkpoints, logs, or generated figures.
+
+## Report table
+
+Use `aggregates.csv` for the main table. Filter rows to one communication cost and report
+at least method, net reward, collision rate, task-success rate, travel time, and transmitted
+bits. Use `condition_aggregates.csv` for conflict/density/distance/speed/role breakdowns.
+A second table should show the cost sweep for net reward and collision rate. The
+`bits_vs_performance.png` plot makes matched-budget comparisons explicit.
+
