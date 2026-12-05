@@ -1,0 +1,64 @@
+{
+  "phase": "phase10_11_decision_dataset",
+  "seed": 0,
+  "config": {
+    "lanes_count": 2,
+    "road_length": 500.0,
+    "ego_initial_position": 100.0,
+    "ego_speed": 20.0,
+    "target_lane_index": 1,
+    "target_distance_range": [
+      5.0,
+      40.0
+    ],
+    "relative_speed_range": [
+      -5.0,
+      5.0
+    ],
+    "background_vehicle_counts": [
+      0,
+      2,
+      4
+    ],
+    "episode_duration_seconds": 3.0,
+    "simulation_frequency": 15,
+    "policy_frequency": 1,
+    "vehicle_length": 5.0,
+    "lane_width": 4.0,
+    "lane_change_duration_seconds": 2.0,
+    "safe_gap_threshold": 8.0,
+    "ttc_threshold_seconds": 2.0,
+    "closing_gap_min_relative_speed": 1.0,
+    "maximum_behavior_acceleration": 3.0,
+    "communication_cost": 0.05,
+    "lane_change_success_reward": 1.0,
+    "collision_penalty": 2.0,
+    "ttc_violation_penalty": 0.25,
+    "gap_violation_penalty": 0.1,
+    "conflict_types": [
+      "closing_gap",
+      "incoming_merge"
+    ]
+  },
+  "created_at_utc": "2026-11-18T21:47:33.436437+00:00",
+  "python_version": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "package_versions": {
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "highway-env": "1.12.1",
+    "pygame-ce": "2.5.8",
+    "torch": "not-installed"
+  },
+  "git_commit": "d9073fb701c9857540a1770b7881ef7eac033662",
+  "observation_shape": [
+    8
+  ],
+  "action_names": [
+    "KEEP_SPEED",
+    "ACCELERATE",
+    "DECELERATE",
+    "CHANGE_LANE"
+  ],
+  "notes": "Phase 10 baseline-compatible communication-aware dataset."
+}
