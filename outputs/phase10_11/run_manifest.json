@@ -40,7 +40,7 @@
       "incoming_merge"
     ]
   },
-  "created_at_utc": "2026-12-05T10:34:20.595533+00:00",
+  "created_at_utc": "2026-12-05T11:20:16.120418+00:00",
   "python_version": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
   "platform": "Linux-7.0.0-1019-nvidia-aarch64-with-glibc2.39",
   "package_versions": {
@@ -50,7 +50,7 @@
     "pygame-ce": "2.5.8",
     "torch": "2.15.0"
   },
-  "git_commit": "fb4a3e36d683a596b2c5b7abdc37eb4a884ed136",
+  "git_commit": "5cd67df418dee29bc67c88f02ec037fa491b6785",
   "observation_shape": [
     8
   ],
