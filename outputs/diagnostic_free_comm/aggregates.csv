@@ -1,0 +1,6 @@
+collision_rate,communication_cost_mean,communication_cost_per_message,deadline_failure_rate,deadline_failures_mean,driving_reward_mean,episode_count,front_requests_mean,full_communication_slots_mean,gap_violations_mean,merge_success_rate,merge_successes_mean,method,net_reward_mean,rear_requests_mean,request_count_mean,request_rate_mean,return_mean,safe_lane_changes_mean,steps_mean,task_success_rate,transmitted_bits_mean,travel_time_steps_mean,ttc_violations_mean,unsafe_lane_changes_mean
+0.0,0.0,0.0,0.0,0.0,1.1454987423494458,8,0.0,20.0,3.0,0.0,0.0,full_communication,1.1454987423494458,0.0,20.0,2.0,1.1454987423494458,0.0,10.0,0.0,120.0,10.0,1.0,0.0
+0.0,0.0,0.0,0.0,0.0,10.575402125665647,8,0.0,0.0,1.5,0.0,0.0,no_communication,10.575402125665647,0.0,0.0,0.0,10.575402125665647,5.0,10.0,0.5,0.0,10.0,0.5,0.0
+0.25,0.0,0.0,0.0,0.0,2.67315152282427,8,0.75,0.0,2.75,0.0,0.0,planning_value,2.67315152282427,4.0,4.75,0.475,2.67315152282427,1.5,10.0,0.25,28.5,10.0,2.0,0.0
+0.375,0.0,0.0,0.0,0.0,8.212593406438828,8,0.0,0.0,3.25,0.0,0.0,random_driving,8.212593406438828,0.0,0.0,0.0,8.212593406438828,3.75,7.75,0.625,0.0,7.75,1.0,0.0
+0.375,0.0,0.0,0.0,0.0,4.115155567415059,8,4.25,0.0,2.125,0.0,0.0,random_request,4.115155567415059,4.125,8.375,1.0,4.115155567415059,2.875,8.375,0.5,50.25,8.375,1.25,0.0
