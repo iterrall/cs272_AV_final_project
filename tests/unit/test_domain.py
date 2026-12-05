@@ -27,7 +27,7 @@ def test_known_message_requires_distance_and_trend() -> None:
 
 def test_message_has_fixed_width_bit_estimate() -> None:
     assert Message.unknown().bit_count == 6
-    assert Message.no_conflict(DistanceBin.NEAR, GapTrend.CLOSING).bit_count == 6
+    assert Message.no_conflict(DistanceBin.NEAR, GapTrend.CLOSING).bit_count==6
 
 
 def test_message_encoding_round_trips_and_preserves_unknown() -> None:
@@ -46,7 +46,8 @@ def test_message_encoding_round_trips_and_preserves_unknown() -> None:
         assert len(encoded) == message.bit_count
         assert Message.decode(encoded) == message
 
-    assert Message.unknown() != Message.no_conflict(DistanceBin.NEAR, GapTrend.STABLE)
+    assert Message.unknown() != Message.no_conflict(DistanceBin.NEAR,
+                                                    GapTrend.STABLE)
 
 
 def test_local_observation_has_stable_float_vector() -> None:

@@ -1,4 +1,4 @@
-"""Driving policies used before learned planning is added."""
+"""Driving policies and planners."""
 
 from .heuristic_policy import HeuristicDrivingPolicy
 from .planner import (
@@ -7,6 +7,7 @@ from .planner import (
     MessageAwareSafetyPlanner,
     OracleSafetyPlanner,
 )
+from .random_planner import RandomDrivingPlanner
 
 __all__ = [
     "HeuristicDrivingPlanner",
@@ -17,18 +18,30 @@ __all__ = [
     "RandomShootingMPC",
     "MessageAwareSafetyPlanner",
     "OracleSafetyPlanner",
+    "RandomDrivingPlanner",
 ]
 
 
 def __getattr__(name: str):
-    """Load optional PyTorch MPC symbols only when explicitly requested."""
+    """Load optional PyTorch planners only when requested."""
 
-    if name in {"MPCConfig", "ModelBasedDrivingPlanner", "RandomShootingMPC"}:
-        from .mpc import ModelBasedDrivingPlanner, MPCConfig, RandomShootingMPC
+    if name in {
+        "MPCConfig",
+        "ModelBasedDrivingPlanner",
+        "RandomShootingMPC",
+    }:
+        from .mpc import (
+            ModelBasedDrivingPlanner,
+            MPCConfig,
+            RandomShootingMPC,
+        )
 
-        return {
+        values = {
             "MPCConfig": MPCConfig,
             "ModelBasedDrivingPlanner": ModelBasedDrivingPlanner,
             "RandomShootingMPC": RandomShootingMPC,
-        }[name]
+        }
+
+        return values[name]
+
     raise AttributeError(name)

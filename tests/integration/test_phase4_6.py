@@ -1,8 +1,10 @@
 """Integration tests for neighbor dynamics and the partial-observation boundary."""
 
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
+from highway_env.vehicle.controller import ControlledVehicle
 
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction
@@ -47,16 +49,22 @@ def test_driving_actions_change_speed_and_request_a_lane_change() -> None:
 
         env.step(DrivingAction.ACCELERATE)
         accelerated_speed = env.vehicle.speed
+
         env.step(DrivingAction.DECELERATE)
         decelerated_speed = env.vehicle.speed
+
         env.step(DrivingAction.CHANGE_LANE)
+
+        vehicle = cast(ControlledVehicle, env.vehicle)
 
         assert accelerated_speed > initial_speed
         assert decelerated_speed < accelerated_speed
-        assert env.vehicle.target_lane_index[2] == env.project_config.target_lane_index
+        assert (
+            vehicle.target_lane_index[2]
+            == env.project_config.target_lane_index
+        )
     finally:
         env.close()
-
 
 def test_safe_and_unsafe_lane_changes_are_distinguishable() -> None:
     safe_env = _environment(target_distance=30.0)
@@ -106,7 +114,7 @@ def test_incoming_merge_is_hidden_from_the_initial_local_observation() -> None:
         env.close()
 
 
-def test_two_different_hidden_worlds_can_have_the_same_local_observation() -> None:
+def test_two_different_hidden_worlds_can_have_same_local_observation() -> None:
     closing_observation = LocalObservation(
         ego_speed=20.0,
         ego_lane_index=0,
@@ -149,8 +157,11 @@ def test_hidden_state_is_not_available_to_a_normal_policy() -> None:
     env = _environment(debug=True)
     received_info: list[dict[str, object]] = []
 
-    def policy(observation: np.ndarray, info: dict[str, object], rng: np.random.Generator) -> int:
-        del observation, rng
+    def policy(
+            _observation: np.ndarray,
+            info: dict[str, object],
+            _rng: np.random.Generator,
+    ) -> int:
         received_info.append(info)
         return int(DrivingAction.KEEP_SPEED)
 

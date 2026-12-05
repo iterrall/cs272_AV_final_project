@@ -25,7 +25,38 @@ __all__ = [
     "NoCommunicationPolicy",
     "NoCommunicationRequestPolicy",
     "PlanningValueRequestPolicy",
-    "RandomRequestPolicy",
     "RLRequestPolicy",
+    "RandomRequestPolicy",
     "RequestPolicy",
+    "PPORequestPolicy",
+    "PPORequestPolicyConfig",
+    "PPORequestPolicyTrainer",
+    "PPOTrainingResult",
 ]
+
+
+def __getattr__(name: str):
+    """Load optional PPO symbols lazily."""
+
+    if name in {
+        "PPORequestPolicy",
+        "PPORequestPolicyConfig",
+        "PPORequestPolicyTrainer",
+        "PPOTrainingResult",
+    }:
+        from .request_policy_rl import (
+            PPORequestPolicy,
+            PPORequestPolicyConfig,
+            PPORequestPolicyTrainer,
+            PPOTrainingResult,
+        )
+
+        values = {
+            "PPORequestPolicy": PPORequestPolicy,
+            "PPORequestPolicyConfig": PPORequestPolicyConfig,
+            "PPORequestPolicyTrainer": PPORequestPolicyTrainer,
+            "PPOTrainingResult": PPOTrainingResult,
+        }
+        return values[name]
+
+    raise AttributeError(name)

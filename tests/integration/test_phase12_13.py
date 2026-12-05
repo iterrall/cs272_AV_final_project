@@ -5,9 +5,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-
-torch = pytest.importorskip("torch") # Optional PyTorch dependency checked before importing model modules ruff: noqa: E402, I001
-
 from selective_communication.agents.driving.mpc import MPCConfig, RandomShootingMPC
 from selective_communication.data.dataset import build_dataset_bundle
 from selective_communication.domain.experience import DecisionEpisodeTrajectory
@@ -17,11 +14,14 @@ from selective_communication.world_model.config import WorldModelTrainingConfig
 from selective_communication.world_model.model import SelectiveCommunicationWorldModel
 from selective_communication.world_model.training import train_world_model
 
+torch = pytest.importorskip("torch") # Optional PyTorch dependency checked
+# before importing model modules ruff: noqa: E402, I001
 
 def _episode(seed: int) -> DecisionEpisodeTrajectory:
     return DecisionEpisodeTrajectory(
         seed=seed,
-        observations=np.asarray([[float(seed)] * 8, [float(seed + 1)] * 8], dtype=np.float32),
+        observations=np.asarray([[float(seed)] * 8, [float(seed + 1)] * 8],
+                                dtype=np.float32),
         request_actions=np.asarray([0], dtype=np.int64),
         message_bits=np.asarray([Message.unknown().encode()], dtype=np.uint8),
         driving_actions=np.asarray([seed % 4], dtype=np.int64),
@@ -36,8 +36,10 @@ def test_mpc_executes_only_first_action_and_replans() -> None:
     planner = RandomShootingMPC(
         model, config=MPCConfig(num_sequences=8, horizon=3, seed=4),)
 
-    first_action = planner.plan(np.zeros(8, dtype=np.float32), None)
-    second_action = planner.plan(np.zeros(8, dtype=np.float32), Message.unknown())
+    first_action = planner.plan(np.zeros(8, dtype=np.float32),
+                                None)
+    second_action = planner.plan(np.zeros(8, dtype=np.float32),
+                                 Message.unknown())
 
     assert int(first_action) in range(4)
     assert int(second_action) in range(4)

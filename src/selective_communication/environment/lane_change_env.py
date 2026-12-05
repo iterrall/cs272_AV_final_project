@@ -17,17 +17,27 @@ from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, DistanceBin, GapTrend
 from selective_communication.domain.messages import Message
 from selective_communication.domain.observations import LocalObservation
-from selective_communication.domain.states import (HiddenState, ScenarioActor,
-                                                   ScenarioLayout, VehicleState,)
+from selective_communication.domain.states import (
+    HiddenState,
+    ScenarioActor,
+    ScenarioLayout,
+    VehicleState,
+)
 from selective_communication.environment.communication_channel import (
-    CommunicationChannel, NeighborResponse,)
+    CommunicationChannel,
+    NeighborResponse,
+)
 from selective_communication.environment.observation import ProjectObservation
 from selective_communication.environment.observation_builder import ObservationBuilder
 from selective_communication.environment.safety_checker import SafetyChecker, SafetyStatus
 from selective_communication.environment.scenario_generator import (
-    ScenarioGenerator, ScenarioRequest,)
+    ScenarioGenerator,
+    ScenarioRequest,
+)
 from selective_communication.environment.vehicle_behaviors import (
-    NeighborBehavior, behavior_for_actor,)
+    NeighborBehavior,
+    behavior_for_actor,
+)
 
 
 class LaneChangeEnv(AbstractEnv):

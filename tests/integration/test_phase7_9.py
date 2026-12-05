@@ -14,7 +14,8 @@ from selective_communication.environment.scenario_generator import ScenarioReque
 from selective_communication.evaluation.oracle_experiment import run_oracle_experiment
 
 
-def _env(*, conflict_type: ConflictType = ConflictType.CLOSING_GAP) -> LaneChangeEnv:
+def _env(*, conflict_type:
+ConflictType = ConflictType.CLOSING_GAP) -> LaneChangeEnv:
     return LaneChangeEnv(
         EnvironmentConfig(episode_duration_seconds=3.0),
         scenario_request=ScenarioRequest(
@@ -37,15 +38,18 @@ def test_querying_does_not_change_neighbor_physical_state() -> None:
     try:
         env.reset(seed=31)
         conflict = next(
-            vehicle for vehicle in env.road.vehicles if vehicle.vehicle_id == "conflict"
+            vehicle for vehicle in env.road.vehicles
+            if vehicle.vehicle_id == "conflict"
         )
-        before = (conflict.position.copy(), float(conflict.speed), conflict.action.copy())
+        before = (conflict.position.copy(), float(conflict.speed),
+                  conflict.action.copy())
 
         channel = env.create_communication_channel()
         channel.begin_decision_window()
         result = channel.request(RequestAction.ASK_REAR)
 
-        after = (conflict.position.copy(), float(conflict.speed), conflict.action.copy())
+        after = (conflict.position.copy(), float(conflict.speed),
+                 conflict.action.copy())
         np.testing.assert_array_equal(before[0], after[0])
         assert before[1:] == after[1:]
         assert result.message.conflict_type is ConflictType.CLOSING_GAP
@@ -85,7 +89,8 @@ def test_decision_coordinator_replans_after_the_message() -> None:
         assert planner.messages_seen == [result.request.message]
         assert result.request.request_action is RequestAction.ASK_REAR
         assert result.info["transmitted_bits"] == 6
-        assert result.info["communication_cost"] == env.project_config.communication_cost
+        assert (result.info["communication_cost"]
+                == env.project_config.communication_cost)
         assert isinstance(result.driving_action, DrivingAction)
     finally:
         env.close()
@@ -111,7 +116,7 @@ def test_oracle_experiment_demonstrates_a_safety_gap_before_learning() -> None:
     assert comparison.oracle_improves_safety
 
 
-def test_oracle_provider_is_explicit_and_normal_info_has_no_hidden_state() -> None:
+def test_oracle_provider_is_explicit_normal_info_has_no_hidden_state() -> None:
     env = _env()
     try:
         _, info = env.reset(seed=34)

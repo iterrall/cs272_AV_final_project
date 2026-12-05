@@ -1,7 +1,10 @@
 """Integration tests for the minimal HighwayEnv-compatible environment."""
 
+from typing import cast
+
 import numpy as np
 from gymnasium.utils.env_checker import check_env
+from highway_env.vehicle.controller import ControlledVehicle
 
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction
@@ -98,13 +101,18 @@ def test_scenario_contains_requested_actors() -> None:
     finally:
         env.close()
 
-
 def test_change_lane_action_sets_controlled_vehicle_target_lane() -> None:
     env = _make_env()
     try:
         env.reset(seed=4)
         env.step(DrivingAction.CHANGE_LANE)
 
-        assert env.vehicle.target_lane_index[2] == env.project_config.target_lane_index
+        vehicle = cast(ControlledVehicle, env.vehicle)
+
+        assert (
+            vehicle.target_lane_index[2]
+            == env.project_config.target_lane_index
+        )
     finally:
         env.close()
+

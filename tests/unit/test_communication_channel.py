@@ -51,8 +51,10 @@ def test_no_request_returns_unknown_without_cost_or_bits() -> None:
 @pytest.mark.parametrize(
     ("action", "role", "vehicle_id", "conflict_type"),
     [
-        (RequestAction.ASK_FRONT, ConflictRole.FRONT, "front", ConflictType.NO_CONFLICT),
-        (RequestAction.ASK_REAR, ConflictRole.REAR, "rear", ConflictType.CLOSING_GAP),
+        (RequestAction.ASK_FRONT, ConflictRole.FRONT, "front",
+         ConflictType.NO_CONFLICT),
+        (RequestAction.ASK_REAR, ConflictRole.REAR, "rear",
+         ConflictType.CLOSING_GAP),
     ],
 )
 def test_each_request_returns_the_matching_truthful_neighbor(
@@ -85,4 +87,5 @@ def test_second_request_in_one_decision_window_is_rejected() -> None:
         channel.request(RequestAction.ASK_REAR)
 
     channel.begin_decision_window()
-    assert channel.request(RequestAction.ASK_REAR).request_action is RequestAction.ASK_REAR
+    assert (channel.request(RequestAction.ASK_REAR).request_action is
+            RequestAction.ASK_REAR)

@@ -2,6 +2,10 @@
 
 Phase 0–13 implementation for the CS 272 reinforcement-learning final project.
 
+The project includes reproducible communication baselines, a random-driving
+baseline, held-out world-model evaluation, an optional PPO request policy,
+and report-ready full evaluation sweeps.
+
 The current prototype provides:
 
 - a typed domain model for actions, messages, vehicle state, observations, and scenarios;
@@ -263,3 +267,129 @@ action = planner.plan(local_observation, reply_message_or_none)
 
 Passing `None` to `plan` explicitly uses the reserved unknown-message encoding. The planner
 never receives `HiddenState` or scenario metadata.
+
+
+## Full communication baseline
+
+The full-communication baseline is an upper-bound information benchmark. It receives
+both the front and rear replies every decision step, charges both message costs, and
+records both replies and total transmitted bits.
+
+It is not subject to the normal one-request restriction because it intentionally
+represents unrestricted information access.
+
+## Random-driving baseline
+
+The random-driving baseline uses a private seeded random-number generator and selects
+one of the four driving actions:
+
+- KEEP_SPEED
+- ACCELERATE
+- DECELERATE
+- CHANGE_LANE
+
+It uses the same scenarios, seeds, episode limits, and metrics as MPC.
+
+## Held-out world-model evaluation
+
+```bash
+uv run --no-sync selective-communication-evaluate-world-model \
+  --dataset outputs/phase12/coverage_dataset.npz \
+  --checkpoint outputs/phase12/checkpoints_with_test/world_model_best.pt \
+  --validation-fraction 0.2 \
+  --test-fraction 0.2 \
+  --split-seed 123 \
+  --device cuda \
+  --output outputs/phase12/world_model_evaluation.json
+```
+
+The evaluation reports:
+- held-out test loss;
+- latent prediction MSE;
+- reward prediction MSE;
+- collision, TTC, and gap safety metrics;
+- termination metrics;
+- imagined versus actual rollout reward;
+- per-seed metrics.
+PPO request-policy training
+uv run --no-sync selective-communication-train-request-policy \
+  --world-model-checkpoint outputs/phase12/checkpoints_with_test/world_model_best.pt \
+  --checkpoint-dir outputs/phase13/request_policy \
+  --updates 10 \
+  --episodes-per-update 8 \
+  --max-steps 10 \
+  --device cuda
+
+The request policy receives only LocalObservation and selects exactly one of:
+- NO_REQUEST
+- ASK_FRONT
+- ASK_REAR
+The world model and driving planner are frozen during the initial request-policy
+training stage.
+Full evaluation
+uv run --no-sync selective-communication-evaluate \
+  --world-model-checkpoint outputs/phase12/checkpoints_with_test/world_model_best.pt \
+  --request-policy-checkpoint outputs/phase13/request_policy/request_policy_best.pt \
+  --seeds 100 101 102 103 104 \
+  --max-steps 10 \
+  --output-dir outputs/final_evaluation \
+  --device cuda
+
+The default communication-cost sweep is:
+0.00, 0.01, 0.05, 0.10, 0.25
+
+Evaluation outputs include:
+- episodes.json
+- episodes.csv
+- aggregates.json
+- aggregates.csv
+- condition_aggregates.json
+- condition_aggregates.csv
+- evaluation_manifest.json
+- report-ready plots
+Generated outputs and checkpoints are ignored by Git.
+
+## `uv.lock`
+
+Do not manually copy or edit `uv.lock`. Regenerate it from the completed
+`pyproject.toml`:
+
+```bash
+uv lock
+```
+
+Then install the normal dependencies:
+`uv sync --extra dev`
+
+For a machine with PyTorch and plotting support:
+```
+uv sync --extra dev --extra ml --extra analysis
+```
+If PyTorch was installed separately on the DGX server, use:
+```
+uv lock
+uv run --no-sync pytest -q
+uv run --no-sync ruff check src tests
+```
+
+Verify the implementation
+From the repository root:
+
+```
+uv lock
+uv run --no-sync pytest -q
+uv run --no-sync ruff check src tests
+
+uv run --no-sync selective-communication-smoke \
+  --steps 3 \
+  --seed 7
+```
+If PyTorch is installed:
+```
+uv run --no-sync pytest -q \
+  tests/unit/test_world_model.py \
+  tests/unit/test_world_model_evaluation.py \
+  tests/integration/test_phase12_13.py \
+  tests/integration/test_request_policy_rl.py
+```
+The PyTorch-dependent tests are skipped automatically when torch is unavailable.
