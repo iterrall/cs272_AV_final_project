@@ -1,0 +1,145 @@
+background_vehicle_count,collision,collision_count,communication_cost,communication_cost_per_message,conflict_role,conflict_type,driving_reward,full_communication_slots,gap_violations,method,net_reward,planner,relative_speed,request_count,request_rate,return,safe_lane_changes,seed,steps,target_distance,target_lane_index,task_success,traffic_density,transmitted_bits,travel_time_steps,ttc_violations
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,no_communication,2.6999999284744263,MPC with no communication,-5.0,0,0.0,2.6999999284744263,0,100,3,5.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,1.7500227391719818,6,3,full_communication,1.7500227391719818,full-information upper bound; two replies per step,-5.0,6,2.0,1.7500227391719818,0,100,3,5.0,1,False,low,36,3,2
+0,False,0,0.0,0.0,rear,closing_gap,1.7500227391719818,0,3,random_request,1.7500227391719818,seeded random front/rear request,-5.0,3,1.0,1.7500227391719818,0,100,3,5.0,1,False,low,18,3,2
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,planning_value,2.6999999284744263,local analytic request-value policy,-5.0,1,0.3333333333333333,2.6999999284744263,0,100,3,5.0,1,False,low,6,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,random_driving,2.6999999284744263,seeded random driving with no communication,-5.0,0,0.0,2.6999999284744263,0,100,3,5.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,rl_request_policy,2.6999999284744263,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.6999999284744263,0,100,3,5.0,1,False,low,12,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,no_communication,2.6999999284744263,MPC with no communication,-5.0,0,0.0,2.6999999284744263,0,101,3,5.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,6,3,full_communication,2.6999999284744263,full-information upper bound; two replies per step,-5.0,6,2.0,2.6999999284744263,0,101,3,5.0,1,False,low,36,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,random_request,2.6999999284744263,seeded random front/rear request,-5.0,3,1.0,2.6999999284744263,0,101,3,5.0,1,False,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,planning_value,2.6999999284744263,local analytic request-value policy,-5.0,1,0.3333333333333333,2.6999999284744263,0,101,3,5.0,1,False,low,6,3,0
+0,False,0,0.0,0.0,rear,closing_gap,4.408548355102539,0,1,random_driving,4.408548355102539,seeded random driving with no communication,-5.0,0,0.0,4.408548355102539,2,101,3,5.0,1,True,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.6999999284744263,0,3,rl_request_policy,2.6999999284744263,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.6999999284744263,0,101,3,5.0,1,False,low,12,3,0
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,0,3,no_communication,2.4499999284744263,MPC with no communication,5.0,0,0.0,2.4499999284744263,0,100,3,5.0,1,False,low,0,3,1
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,6,3,full_communication,2.4499999284744263,full-information upper bound; two replies per step,5.0,6,2.0,2.4499999284744263,0,100,3,5.0,1,False,low,36,3,1
+0,True,1,0.0,0.0,rear,closing_gap,-1.7741700410842896,0,1,random_request,-1.7741700410842896,seeded random front/rear request,5.0,1,1.0,-1.7741700410842896,0,100,1,5.0,1,False,low,6,1,1
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,0,3,planning_value,2.4499999284744263,local analytic request-value policy,5.0,3,1.0,2.4499999284744263,0,100,3,5.0,1,False,low,18,3,1
+0,True,1,0.0,0.0,rear,closing_gap,-1.7741700410842896,0,1,random_driving,-1.7741700410842896,seeded random driving with no communication,5.0,0,0.0,-1.7741700410842896,0,100,1,5.0,1,False,low,0,1,1
+0,True,1,0.0,0.0,rear,closing_gap,-1.7741700410842896,0,1,rl_request_policy,-1.7741700410842896,trained local-observation-only request policy,5.0,1,1.0,-1.7741700410842896,0,100,1,5.0,1,False,low,6,1,1
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,0,3,no_communication,2.4499999284744263,MPC with no communication,5.0,0,0.0,2.4499999284744263,0,101,3,5.0,1,False,low,0,3,1
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,6,3,full_communication,2.4499999284744263,full-information upper bound; two replies per step,5.0,6,2.0,2.4499999284744263,0,101,3,5.0,1,False,low,36,3,1
+0,True,1,0.0,0.0,rear,closing_gap,-0.9483882188796997,0,2,random_request,-0.9483882188796997,seeded random front/rear request,5.0,2,1.0,-0.9483882188796997,0,101,2,5.0,1,False,low,12,2,1
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,0,3,planning_value,2.4499999284744263,local analytic request-value policy,5.0,3,1.0,2.4499999284744263,0,101,3,5.0,1,False,low,18,3,1
+0,True,1,0.0,0.0,rear,closing_gap,-1.1982770264148712,0,2,random_driving,-1.1982770264148712,seeded random driving with no communication,5.0,0,0.0,-1.1982770264148712,0,101,2,5.0,1,False,low,0,2,2
+0,False,0,0.0,0.0,rear,closing_gap,2.4499999284744263,0,3,rl_request_policy,2.4499999284744263,trained local-observation-only request policy,5.0,2,0.6666666666666666,2.4499999284744263,0,101,3,5.0,1,False,low,12,3,1
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,-5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,6,0,full_communication,3.0,full-information upper bound; two replies per step,-5.0,6,2.0,3.0,0,100,3,40.0,1,False,low,36,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,random_request,3.0,seeded random front/rear request,-5.0,3,1.0,3.0,0,100,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,-5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,6.0,0,0,random_driving,6.0,seeded random driving with no communication,-5.0,0,0.0,6.0,3,100,3,40.0,1,True,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,rl_request_policy,3.0,trained local-observation-only request policy,-5.0,2,0.6666666666666666,3.0,0,100,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,-5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,6,0,full_communication,3.0,full-information upper bound; two replies per step,-5.0,6,2.0,3.0,0,101,3,40.0,1,False,low,36,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,random_request,3.0,seeded random front/rear request,-5.0,3,1.0,3.0,0,101,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,-5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,4.508548319339752,0,0,random_driving,4.508548319339752,seeded random driving with no communication,-5.0,0,0.0,4.508548319339752,2,101,3,40.0,1,True,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,rl_request_policy,3.0,trained local-observation-only request policy,-5.0,2,0.6666666666666666,3.0,0,101,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,6,0,full_communication,3.0,full-information upper bound; two replies per step,5.0,6,2.0,3.0,0,100,3,40.0,1,False,low,36,3,0
+0,False,0,0.0,0.0,rear,closing_gap,6.0,0,0,random_request,6.0,seeded random front/rear request,5.0,3,1.0,6.0,3,100,3,40.0,1,True,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,5.0,3,1.0,3.0,0,100,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,6.0,0,0,random_driving,6.0,seeded random driving with no communication,5.0,0,0.0,6.0,3,100,3,40.0,1,True,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,6.0,0,0,rl_request_policy,6.0,trained local-observation-only request policy,5.0,2,0.6666666666666666,6.0,3,100,3,40.0,1,True,low,12,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,6,0,full_communication,3.0,full-information upper bound; two replies per step,5.0,6,2.0,3.0,0,101,3,40.0,1,False,low,36,3,0
+0,False,0,0.0,0.0,rear,closing_gap,5.0,0,0,random_request,5.0,seeded random front/rear request,5.0,3,1.0,5.0,2,101,3,40.0,1,True,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,5.0,3,1.0,3.0,0,101,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.0,rear,closing_gap,4.508548319339752,0,0,random_driving,4.508548319339752,seeded random driving with no communication,5.0,0,0.0,4.508548319339752,2,101,3,40.0,1,True,low,0,3,0
+0,False,0,0.0,0.0,rear,closing_gap,3.0,0,0,rl_request_policy,3.0,trained local-observation-only request policy,5.0,2,0.6666666666666666,3.0,0,101,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.05,rear,closing_gap,2.6999999284744263,0,3,no_communication,2.6999999284744263,MPC with no communication,-5.0,0,0.0,2.6999999284744263,0,100,3,5.0,1,False,low,0,3,0
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,1.7500227391719818,6,3,full_communication,1.4500227570533752,full-information upper bound; two replies per step,-5.0,6,2.0,1.4500227570533752,0,100,3,5.0,1,False,low,36,3,2
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,1.7500227391719818,0,3,random_request,1.600022792816162,seeded random front/rear request,-5.0,3,1.0,1.600022792816162,0,100,3,5.0,1,False,low,18,3,2
+0,False,0,0.05000000074505806,0.05,rear,closing_gap,2.6999999284744263,0,3,planning_value,2.649999976158142,local analytic request-value policy,-5.0,1,0.3333333333333333,2.649999976158142,0,100,3,5.0,1,False,low,6,3,0
+0,False,0,0.0,0.05,rear,closing_gap,2.6999999284744263,0,3,random_driving,2.6999999284744263,seeded random driving with no communication,-5.0,0,0.0,2.6999999284744263,0,100,3,5.0,1,False,low,0,3,0
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,2.6999999284744263,0,3,rl_request_policy,2.600000023841858,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.600000023841858,0,100,3,5.0,1,False,low,12,3,0
+0,False,0,0.0,0.05,rear,closing_gap,2.6999999284744263,0,3,no_communication,2.6999999284744263,MPC with no communication,-5.0,0,0.0,2.6999999284744263,0,101,3,5.0,1,False,low,0,3,0
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,2.6999999284744263,6,3,full_communication,2.400000035762787,full-information upper bound; two replies per step,-5.0,6,2.0,2.400000035762787,0,101,3,5.0,1,False,low,36,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,2.6999999284744263,0,3,random_request,2.5500000715255737,seeded random front/rear request,-5.0,3,1.0,2.5500000715255737,0,101,3,5.0,1,False,low,18,3,0
+0,False,0,0.05000000074505806,0.05,rear,closing_gap,2.6999999284744263,0,3,planning_value,2.649999976158142,local analytic request-value policy,-5.0,1,0.3333333333333333,2.649999976158142,0,101,3,5.0,1,False,low,6,3,0
+0,False,0,0.0,0.05,rear,closing_gap,4.408548355102539,0,1,random_driving,4.408548355102539,seeded random driving with no communication,-5.0,0,0.0,4.408548355102539,2,101,3,5.0,1,True,low,0,3,0
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,2.6999999284744263,0,3,rl_request_policy,2.600000023841858,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.600000023841858,0,101,3,5.0,1,False,low,12,3,0
+0,False,0,0.0,0.05,rear,closing_gap,2.4499999284744263,0,3,no_communication,2.4499999284744263,MPC with no communication,5.0,0,0.0,2.4499999284744263,0,100,3,5.0,1,False,low,0,3,1
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,2.4499999284744263,6,3,full_communication,2.150000035762787,full-information upper bound; two replies per step,5.0,6,2.0,2.150000035762787,0,100,3,5.0,1,False,low,36,3,1
+0,True,1,0.05000000074505806,0.05,rear,closing_gap,-1.7741700410842896,0,1,random_request,-1.8241701126098633,seeded random front/rear request,5.0,1,1.0,-1.8241701126098633,0,100,1,5.0,1,False,low,6,1,1
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,2.4499999284744263,0,3,planning_value,2.3000000715255737,local analytic request-value policy,5.0,3,1.0,2.3000000715255737,0,100,3,5.0,1,False,low,18,3,1
+0,True,1,0.0,0.05,rear,closing_gap,-1.7741700410842896,0,1,random_driving,-1.7741700410842896,seeded random driving with no communication,5.0,0,0.0,-1.7741700410842896,0,100,1,5.0,1,False,low,0,1,1
+0,True,1,0.05000000074505806,0.05,rear,closing_gap,-1.7741700410842896,0,1,rl_request_policy,-1.8241701126098633,trained local-observation-only request policy,5.0,1,1.0,-1.8241701126098633,0,100,1,5.0,1,False,low,6,1,1
+0,False,0,0.0,0.05,rear,closing_gap,2.4499999284744263,0,3,no_communication,2.4499999284744263,MPC with no communication,5.0,0,0.0,2.4499999284744263,0,101,3,5.0,1,False,low,0,3,1
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,2.4499999284744263,6,3,full_communication,2.150000035762787,full-information upper bound; two replies per step,5.0,6,2.0,2.150000035762787,0,101,3,5.0,1,False,low,36,3,1
+0,True,1,0.10000000149011612,0.05,rear,closing_gap,-0.9483882188796997,0,2,random_request,-1.048388123512268,seeded random front/rear request,5.0,2,1.0,-1.048388123512268,0,101,2,5.0,1,False,low,12,2,1
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,2.4499999284744263,0,3,planning_value,2.3000000715255737,local analytic request-value policy,5.0,3,1.0,2.3000000715255737,0,101,3,5.0,1,False,low,18,3,1
+0,True,1,0.0,0.05,rear,closing_gap,-1.1982770264148712,0,2,random_driving,-1.1982770264148712,seeded random driving with no communication,5.0,0,0.0,-1.1982770264148712,0,101,2,5.0,1,False,low,0,2,2
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,2.4499999284744263,0,3,rl_request_policy,2.350000023841858,trained local-observation-only request policy,5.0,2,0.6666666666666666,2.350000023841858,0,101,3,5.0,1,False,low,12,3,1
+0,False,0,0.0,0.05,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,-5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,3.0,6,0,full_communication,2.6999999284744263,full-information upper bound; two replies per step,-5.0,6,2.0,2.6999999284744263,0,100,3,40.0,1,False,low,36,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,3.0,0,0,random_request,2.849999964237213,seeded random front/rear request,-5.0,3,1.0,2.849999964237213,0,100,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.05,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,-5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.05,rear,closing_gap,6.0,0,0,random_driving,6.0,seeded random driving with no communication,-5.0,0,0.0,6.0,3,100,3,40.0,1,True,low,0,3,0
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,3.0,0,0,rl_request_policy,2.899999976158142,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.899999976158142,0,100,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.05,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,-5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,3.0,6,0,full_communication,2.6999999284744263,full-information upper bound; two replies per step,-5.0,6,2.0,2.6999999284744263,0,101,3,40.0,1,False,low,36,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,3.0,0,0,random_request,2.849999964237213,seeded random front/rear request,-5.0,3,1.0,2.849999964237213,0,101,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.05,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,-5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.05,rear,closing_gap,4.508548319339752,0,0,random_driving,4.508548319339752,seeded random driving with no communication,-5.0,0,0.0,4.508548319339752,2,101,3,40.0,1,True,low,0,3,0
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,3.0,0,0,rl_request_policy,2.899999976158142,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.899999976158142,0,101,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.05,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,3.0,6,0,full_communication,2.6999999284744263,full-information upper bound; two replies per step,5.0,6,2.0,2.6999999284744263,0,100,3,40.0,1,False,low,36,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,6.0,0,0,random_request,5.8500001430511475,seeded random front/rear request,5.0,3,1.0,5.8500001430511475,3,100,3,40.0,1,True,low,18,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,3.0,0,0,planning_value,2.849999964237213,local analytic request-value policy,5.0,3,1.0,2.849999964237213,0,100,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.05,rear,closing_gap,6.0,0,0,random_driving,6.0,seeded random driving with no communication,5.0,0,0.0,6.0,3,100,3,40.0,1,True,low,0,3,0
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,6.0,0,0,rl_request_policy,5.900000095367432,trained local-observation-only request policy,5.0,2,0.6666666666666666,5.900000095367432,3,100,3,40.0,1,True,low,12,3,0
+0,False,0,0.0,0.05,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.30000000447034836,0.05,rear,closing_gap,3.0,6,0,full_communication,2.6999999284744263,full-information upper bound; two replies per step,5.0,6,2.0,2.6999999284744263,0,101,3,40.0,1,False,low,36,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,5.0,0,0,random_request,4.850000083446503,seeded random front/rear request,5.0,3,1.0,4.850000083446503,2,101,3,40.0,1,True,low,18,3,0
+0,False,0,0.15000000223517418,0.05,rear,closing_gap,3.0,0,0,planning_value,2.849999964237213,local analytic request-value policy,5.0,3,1.0,2.849999964237213,0,101,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.05,rear,closing_gap,4.508548319339752,0,0,random_driving,4.508548319339752,seeded random driving with no communication,5.0,0,0.0,4.508548319339752,2,101,3,40.0,1,True,low,0,3,0
+0,False,0,0.10000000149011612,0.05,rear,closing_gap,3.0,0,0,rl_request_policy,2.899999976158142,trained local-observation-only request policy,5.0,2,0.6666666666666666,2.899999976158142,0,101,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.25,rear,closing_gap,2.6999999284744263,0,3,no_communication,2.6999999284744263,MPC with no communication,-5.0,0,0.0,2.6999999284744263,0,100,3,5.0,1,False,low,0,3,0
+0,False,0,1.5,0.25,rear,closing_gap,1.7500227391719818,6,3,full_communication,0.2500227615237236,full-information upper bound; two replies per step,-5.0,6,2.0,0.2500227615237236,0,100,3,5.0,1,False,low,36,3,2
+0,False,0,0.75,0.25,rear,closing_gap,1.7500227391719818,0,3,random_request,1.0000227242708206,seeded random front/rear request,-5.0,3,1.0,1.0000227242708206,0,100,3,5.0,1,False,low,18,3,2
+0,False,0,0.25,0.25,rear,closing_gap,2.6999999284744263,0,3,planning_value,2.4499999284744263,local analytic request-value policy,-5.0,1,0.3333333333333333,2.4499999284744263,0,100,3,5.0,1,False,low,6,3,0
+0,False,0,0.0,0.25,rear,closing_gap,2.6999999284744263,0,3,random_driving,2.6999999284744263,seeded random driving with no communication,-5.0,0,0.0,2.6999999284744263,0,100,3,5.0,1,False,low,0,3,0
+0,False,0,0.5,0.25,rear,closing_gap,2.6999999284744263,0,3,rl_request_policy,2.1999999284744263,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.1999999284744263,0,100,3,5.0,1,False,low,12,3,0
+0,False,0,0.0,0.25,rear,closing_gap,2.6999999284744263,0,3,no_communication,2.6999999284744263,MPC with no communication,-5.0,0,0.0,2.6999999284744263,0,101,3,5.0,1,False,low,0,3,0
+0,False,0,1.5,0.25,rear,closing_gap,2.6999999284744263,6,3,full_communication,1.2000000178813934,full-information upper bound; two replies per step,-5.0,6,2.0,1.2000000178813934,0,101,3,5.0,1,False,low,36,3,0
+0,False,0,0.75,0.25,rear,closing_gap,2.6999999284744263,0,3,random_request,1.9499999284744263,seeded random front/rear request,-5.0,3,1.0,1.9499999284744263,0,101,3,5.0,1,False,low,18,3,0
+0,False,0,0.25,0.25,rear,closing_gap,2.6999999284744263,0,3,planning_value,2.4499999284744263,local analytic request-value policy,-5.0,1,0.3333333333333333,2.4499999284744263,0,101,3,5.0,1,False,low,6,3,0
+0,False,0,0.0,0.25,rear,closing_gap,4.408548355102539,0,1,random_driving,4.408548355102539,seeded random driving with no communication,-5.0,0,0.0,4.408548355102539,2,101,3,5.0,1,True,low,0,3,0
+0,False,0,0.5,0.25,rear,closing_gap,2.6999999284744263,0,3,rl_request_policy,2.1999999284744263,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.1999999284744263,0,101,3,5.0,1,False,low,12,3,0
+0,False,0,0.0,0.25,rear,closing_gap,2.4499999284744263,0,3,no_communication,2.4499999284744263,MPC with no communication,5.0,0,0.0,2.4499999284744263,0,100,3,5.0,1,False,low,0,3,1
+0,False,0,1.5,0.25,rear,closing_gap,2.4499999284744263,6,3,full_communication,0.9500000178813934,full-information upper bound; two replies per step,5.0,6,2.0,0.9500000178813934,0,100,3,5.0,1,False,low,36,3,1
+0,True,1,0.25,0.25,rear,closing_gap,-1.7741700410842896,0,1,random_request,-2.024170160293579,seeded random front/rear request,5.0,1,1.0,-2.024170160293579,0,100,1,5.0,1,False,low,6,1,1
+0,False,0,0.75,0.25,rear,closing_gap,2.4499999284744263,0,3,planning_value,1.6999999582767487,local analytic request-value policy,5.0,3,1.0,1.6999999582767487,0,100,3,5.0,1,False,low,18,3,1
+0,True,1,0.0,0.25,rear,closing_gap,-1.7741700410842896,0,1,random_driving,-1.7741700410842896,seeded random driving with no communication,5.0,0,0.0,-1.7741700410842896,0,100,1,5.0,1,False,low,0,1,1
+0,True,1,0.25,0.25,rear,closing_gap,-1.7741700410842896,0,1,rl_request_policy,-2.024170160293579,trained local-observation-only request policy,5.0,1,1.0,-2.024170160293579,0,100,1,5.0,1,False,low,6,1,1
+0,False,0,0.0,0.25,rear,closing_gap,2.4499999284744263,0,3,no_communication,2.4499999284744263,MPC with no communication,5.0,0,0.0,2.4499999284744263,0,101,3,5.0,1,False,low,0,3,1
+0,False,0,1.5,0.25,rear,closing_gap,2.4499999284744263,6,3,full_communication,0.9500000178813934,full-information upper bound; two replies per step,5.0,6,2.0,0.9500000178813934,0,101,3,5.0,1,False,low,36,3,1
+0,True,1,0.5,0.25,rear,closing_gap,-0.9483882188796997,0,2,random_request,-1.4483881890773773,seeded random front/rear request,5.0,2,1.0,-1.4483881890773773,0,101,2,5.0,1,False,low,12,2,1
+0,False,0,0.75,0.25,rear,closing_gap,2.4499999284744263,0,3,planning_value,1.6999999582767487,local analytic request-value policy,5.0,3,1.0,1.6999999582767487,0,101,3,5.0,1,False,low,18,3,1
+0,True,1,0.0,0.25,rear,closing_gap,-1.1982770264148712,0,2,random_driving,-1.1982770264148712,seeded random driving with no communication,5.0,0,0.0,-1.1982770264148712,0,101,2,5.0,1,False,low,0,2,2
+0,False,0,0.5,0.25,rear,closing_gap,2.4499999284744263,0,3,rl_request_policy,1.9499999582767487,trained local-observation-only request policy,5.0,2,0.6666666666666666,1.9499999582767487,0,101,3,5.0,1,False,low,12,3,1
+0,False,0,0.0,0.25,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,-5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,1.5,0.25,rear,closing_gap,3.0,6,0,full_communication,1.5,full-information upper bound; two replies per step,-5.0,6,2.0,1.5,0,100,3,40.0,1,False,low,36,3,0
+0,False,0,0.75,0.25,rear,closing_gap,3.0,0,0,random_request,2.25,seeded random front/rear request,-5.0,3,1.0,2.25,0,100,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.25,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,-5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.25,rear,closing_gap,6.0,0,0,random_driving,6.0,seeded random driving with no communication,-5.0,0,0.0,6.0,3,100,3,40.0,1,True,low,0,3,0
+0,False,0,0.5,0.25,rear,closing_gap,3.0,0,0,rl_request_policy,2.5,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.5,0,100,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.25,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,-5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,1.5,0.25,rear,closing_gap,3.0,6,0,full_communication,1.5,full-information upper bound; two replies per step,-5.0,6,2.0,1.5,0,101,3,40.0,1,False,low,36,3,0
+0,False,0,0.75,0.25,rear,closing_gap,3.0,0,0,random_request,2.25,seeded random front/rear request,-5.0,3,1.0,2.25,0,101,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.25,rear,closing_gap,3.0,0,0,planning_value,3.0,local analytic request-value policy,-5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,0.0,0.25,rear,closing_gap,4.508548319339752,0,0,random_driving,4.508548319339752,seeded random driving with no communication,-5.0,0,0.0,4.508548319339752,2,101,3,40.0,1,True,low,0,3,0
+0,False,0,0.5,0.25,rear,closing_gap,3.0,0,0,rl_request_policy,2.5,trained local-observation-only request policy,-5.0,2,0.6666666666666666,2.5,0,101,3,40.0,1,False,low,12,3,0
+0,False,0,0.0,0.25,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,5.0,0,0.0,3.0,0,100,3,40.0,1,False,low,0,3,0
+0,False,0,1.5,0.25,rear,closing_gap,3.0,6,0,full_communication,1.5,full-information upper bound; two replies per step,5.0,6,2.0,1.5,0,100,3,40.0,1,False,low,36,3,0
+0,False,0,0.75,0.25,rear,closing_gap,6.0,0,0,random_request,5.25,seeded random front/rear request,5.0,3,1.0,5.25,3,100,3,40.0,1,True,low,18,3,0
+0,False,0,0.75,0.25,rear,closing_gap,3.0,0,0,planning_value,2.25,local analytic request-value policy,5.0,3,1.0,2.25,0,100,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.25,rear,closing_gap,6.0,0,0,random_driving,6.0,seeded random driving with no communication,5.0,0,0.0,6.0,3,100,3,40.0,1,True,low,0,3,0
+0,False,0,0.5,0.25,rear,closing_gap,6.0,0,0,rl_request_policy,5.5,trained local-observation-only request policy,5.0,2,0.6666666666666666,5.5,3,100,3,40.0,1,True,low,12,3,0
+0,False,0,0.0,0.25,rear,closing_gap,3.0,0,0,no_communication,3.0,MPC with no communication,5.0,0,0.0,3.0,0,101,3,40.0,1,False,low,0,3,0
+0,False,0,1.5,0.25,rear,closing_gap,3.0,6,0,full_communication,1.5,full-information upper bound; two replies per step,5.0,6,2.0,1.5,0,101,3,40.0,1,False,low,36,3,0
+0,False,0,0.75,0.25,rear,closing_gap,5.0,0,0,random_request,4.25,seeded random front/rear request,5.0,3,1.0,4.25,2,101,3,40.0,1,True,low,18,3,0
+0,False,0,0.75,0.25,rear,closing_gap,3.0,0,0,planning_value,2.25,local analytic request-value policy,5.0,3,1.0,2.25,0,101,3,40.0,1,False,low,18,3,0
+0,False,0,0.0,0.25,rear,closing_gap,4.508548319339752,0,0,random_driving,4.508548319339752,seeded random driving with no communication,5.0,0,0.0,4.508548319339752,2,101,3,40.0,1,True,low,0,3,0
+0,False,0,0.5,0.25,rear,closing_gap,3.0,0,0,rl_request_policy,2.5,trained local-observation-only request policy,5.0,2,0.6666666666666666,2.5,0,101,3,40.0,1,False,low,12,3,0

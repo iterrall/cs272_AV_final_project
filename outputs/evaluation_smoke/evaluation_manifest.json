@@ -1,0 +1,108 @@
+{
+  "environment_config": {
+    "lanes_count": 2,
+    "road_length": 500.0,
+    "ego_initial_position": 100.0,
+    "ego_speed": 20.0,
+    "target_lane_index": 1,
+    "target_distance_range": [
+      5.0,
+      40.0
+    ],
+    "relative_speed_range": [
+      -5.0,
+      5.0
+    ],
+    "background_vehicle_counts": [
+      0,
+      2,
+      4
+    ],
+    "episode_duration_seconds": 3.0,
+    "simulation_frequency": 15,
+    "policy_frequency": 1,
+    "vehicle_length": 5.0,
+    "lane_width": 4.0,
+    "lane_change_duration_seconds": 2.0,
+    "safe_gap_threshold": 8.0,
+    "ttc_threshold_seconds": 2.0,
+    "closing_gap_min_relative_speed": 1.0,
+    "maximum_behavior_acceleration": 3.0,
+    "communication_cost": 0.05,
+    "lane_change_success_reward": 1.0,
+    "collision_penalty": 2.0,
+    "ttc_violation_penalty": 0.25,
+    "gap_violation_penalty": 0.1,
+    "conflict_types": [
+      "closing_gap",
+      "incoming_merge"
+    ]
+  },
+  "methods": [
+    {
+      "name": "no_communication",
+      "description": "MPC with no communication"
+    },
+    {
+      "name": "full_communication",
+      "description": "full-information upper bound; two replies per step"
+    },
+    {
+      "name": "random_request",
+      "description": "seeded random front/rear request"
+    },
+    {
+      "name": "planning_value",
+      "description": "local analytic request-value policy"
+    },
+    {
+      "name": "random_driving",
+      "description": "seeded random driving with no communication"
+    },
+    {
+      "name": "rl_request_policy",
+      "description": "trained local-observation-only request policy"
+    }
+  ],
+  "seeds": [
+    100,
+    101
+  ],
+  "communication_costs": [
+    0.0,
+    0.05,
+    0.25
+  ],
+  "scenario_count": 4,
+  "max_steps": 3,
+  "conditions": [
+    {
+      "conflict_type": "closing_gap",
+      "conflict_role": "rear",
+      "traffic_density": "low",
+      "target_distance": 5.0,
+      "relative_speed": -5.0
+    },
+    {
+      "conflict_type": "closing_gap",
+      "conflict_role": "rear",
+      "traffic_density": "low",
+      "target_distance": 5.0,
+      "relative_speed": 5.0
+    },
+    {
+      "conflict_type": "closing_gap",
+      "conflict_role": "rear",
+      "traffic_density": "low",
+      "target_distance": 40.0,
+      "relative_speed": -5.0
+    },
+    {
+      "conflict_type": "closing_gap",
+      "conflict_role": "rear",
+      "traffic_density": "low",
+      "target_distance": 40.0,
+      "relative_speed": 5.0
+    }
+  ]
+}

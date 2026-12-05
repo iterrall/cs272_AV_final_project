@@ -1,0 +1,78 @@
+{
+  "schema": "selective_communication_ppo_request_policy_v1",
+  "config": {
+    "observation_dim": 8,
+    "hidden_dim": 64,
+    "action_count": 3,
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_epsilon": 0.2,
+    "entropy_coefficient": 0.01,
+    "value_coefficient": 0.5,
+    "max_gradient_norm": 0.5,
+    "update_epochs": 4,
+    "minibatch_size": 64,
+    "updates": 10,
+    "episodes_per_update": 8,
+    "seed": 123,
+    "device": "cpu",
+    "checkpoint_dir": "outputs/phase13/request_policy"
+  },
+  "history": [
+    {
+      "update": 1.0,
+      "mean_return": 10.583580996188287,
+      "mean_driving_reward": 10.96483099618829,
+      "mean_communication_cost": 0.38125,
+      "collision_rate": 0.125,
+      "mean_requests": 7.625,
+      "steps": 73.0,
+      "policy_loss": -0.10231346730142832,
+      "value_loss": 51.707046031951904,
+      "entropy": 1.0797563791275024
+    },
+    {
+      "update": 2.0,
+      "mean_return": 4.81874868407005,
+      "mean_driving_reward": 5.112498684070051,
+      "mean_communication_cost": 0.29374999999999996,
+      "collision_rate": 0.625,
+      "mean_requests": 5.875,
+      "steps": 61.0,
+      "policy_loss": -0.00020889767429466133,
+      "value_loss": 13.288728475570679,
+      "entropy": 1.07343390583992
+    },
+    {
+      "update": 3.0,
+      "mean_return": 5.8819880897363355,
+      "mean_driving_reward": 6.2069880897363365,
+      "mean_communication_cost": 0.32499999999999996,
+      "collision_rate": 0.5,
+      "mean_requests": 6.5,
+      "steps": 66.0,
+      "policy_loss": -0.03170094406232238,
+      "value_loss": 15.679941356182098,
+      "entropy": 1.0018495842814445
+    },
+    {
+      "update": 4.0,
+      "mean_return": 10.951075068420021,
+      "mean_driving_reward": 11.263575068420023,
+      "mean_communication_cost": 0.3125,
+      "collision_rate": 0.25,
+      "mean_requests": 6.25,
+      "steps": 73.0,
+      "policy_loss": -0.0419132043607533,
+      "value_loss": 40.033740758895874,
+      "entropy": 1.0387650579214096
+    }
+  ],
+  "world_model_frozen": true,
+  "request_actions": [
+    "NO_REQUEST",
+    "ASK_FRONT",
+    "ASK_REAR"
+  ]
+}
