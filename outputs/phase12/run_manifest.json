@@ -40,17 +40,17 @@
       "incoming_merge"
     ]
   },
-  "created_at_utc": "2026-12-05T04:26:10.137543+00:00",
-  "python_version": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
-  "platform": "Linux-7.0.0-1019-nvidia-aarch64-with-glibc2.39",
+  "created_at_utc": "2026-12-05T11:23:24.062094+00:00",
+  "python_version": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
   "package_versions": {
     "numpy": "2.5.4",
     "gymnasium": "1.4.0",
     "highway-env": "1.12.1",
     "pygame-ce": "2.5.8",
-    "torch": "2.14.1+cu130"
+    "torch": "2.15.0"
   },
-  "git_commit": "d9073fb701c9857540a1770b7881ef7eac033662",
+  "git_commit": "fc549ebc68c3ac312da07766d34a80a1d30c37f0",
   "observation_shape": [
     8
   ],
