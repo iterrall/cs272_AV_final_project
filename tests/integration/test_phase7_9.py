@@ -2,7 +2,10 @@
 
 import numpy as np
 
-from selective_communication.agents.driving.planner import HeuristicDrivingPlanner
+from selective_communication.agents.driving.planner import (
+    HeuristicDrivingPlanner,
+    OracleSafetyPlanner,
+)
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, ConflictType
@@ -162,3 +165,46 @@ def test_oracle_report_separates_violation_reduction_from_meaningful_benefit() -
     assert report["return"]["improved"] is False
     assert comparison.oracle_improves_safety
     assert not comparison.oracle_has_meaningful_benefit
+
+
+def test_oracle_closing_gap_trace_exposes_static_over_braking() -> None:
+    scenario = ScenarioRequest(
+        conflict_type=ConflictType.CLOSING_GAP,
+        conflict_role=ConflictRole.REAR,
+        target_distance=10.0,
+        relative_speed=5.0,
+        background_vehicle_count=0,
+    )
+    actions: dict[str, list[DrivingAction]] = {}
+    outcomes: dict[str, EpisodeMetrics] = {}
+    for name in ("heuristic", "oracle"):
+        env = LaneChangeEnv(
+            EnvironmentConfig(communication_cost=0.0),
+            scenario_request=scenario,
+            debug=name == "oracle",
+        )
+        try:
+            env.reset(seed=7)
+            planner = HeuristicDrivingPlanner()
+            if name == "oracle":
+                planner = OracleSafetyPlanner(
+                    OracleInformationProvider(env, env.project_config)
+                )
+            coordinator = DecisionCoordinator(
+                env=env,
+                channel=env.create_communication_channel(),
+                planner=planner,
+                reward_calculator=RewardCalculator(env.project_config),
+            )
+            actions[name] = []
+            for _ in range(5):
+                result = coordinator.step(RequestAction.NO_REQUEST)
+                actions[name].append(result.driving_action)
+            outcomes[name] = coordinator.episode_metrics
+        finally:
+            env.close()
+
+    assert DrivingAction.CHANGE_LANE in actions["heuristic"]
+    assert actions["oracle"] == [DrivingAction.DECELERATE] * 5
+    assert outcomes["heuristic"].safe_lane_change_count > 0
+    assert outcomes["oracle"].safe_lane_change_count == 0
