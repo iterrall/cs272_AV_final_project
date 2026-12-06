@@ -7,6 +7,7 @@ from selective_communication.agents.driving.planner import (
     MessageAwareSafetyPlanner,
     PerfectInformationSafetyPlanner,
 )
+from selective_communication.agents.request_policies import CommunicationDecision
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, ConflictType, NeighborIntent
@@ -259,27 +260,37 @@ def test_oracle_seed_eight_reports_safety_benefit_separately() -> None:
     assert not comparison.oracle_has_meaningful_benefit
 
 
-def test_communication_oracle_records_requests_and_safe_merge() -> None:
-    comparison = run_oracle_experiment(
+def test_full_communication_baseline_records_requests_and_safe_merge() -> None:
+    env = LaneChangeEnv(
         EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
-        seed=8,
         scenario_request=_request(
             NeighborIntent.YIELD,
             NeighborIntent.MAINTAIN,
             distance=20.0,
         ),
-        max_steps=5,
     )
+    try:
+        env.reset(seed=8)
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=MessageAwareSafetyPlanner(),
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+        result = coordinator.step(CommunicationDecision.full_information())
+        metrics = coordinator.episode_metrics
 
-    assert comparison.no_information.request_count == 0
-    assert comparison.oracle.request_count > 0
-    assert comparison.oracle.full_communication_count > 0
-    assert comparison.oracle.transmitted_bits > 0
-    assert comparison.oracle.communication_cost > 0.0
-    assert comparison.oracle.collision_count == 0
-    assert comparison.oracle.safe_lane_change_count == 1
-    assert comparison.oracle.merge_success_count == 1
-    assert comparison.oracle.task_success
+        assert result.request.full_communication
+        assert metrics.request_count == 2
+        assert metrics.full_communication_count == 1
+        assert metrics.transmitted_bits > 0
+        assert metrics.communication_cost == 2 * env.project_config.communication_cost
+        assert metrics.collision_count == 0
+        assert metrics.safe_lane_change_count == 1
+        assert metrics.merge_success_count == 1
+        assert metrics.task_success
+    finally:
+        env.close()
 
 
 def test_communication_can_avoid_collision_without_claiming_task_success() -> None:
@@ -299,7 +310,7 @@ def test_communication_can_avoid_collision_without_claiming_task_success() -> No
     assert comparison.no_information.steps == 1
     assert comparison.no_information.collision_count == 1
     assert comparison.oracle.collision_count == 0
-    assert comparison.oracle.request_count > 0
+    assert comparison.oracle.request_count == 0
     assert comparison.oracle.lane_change_attempt_count == 0
     assert comparison.oracle.lane_change_completed_count == 0
     assert comparison.oracle.safe_lane_change_count == 0

@@ -7,7 +7,6 @@ import numpy as np
 from selective_communication.agents.interfaces import DrivingPlanner
 from selective_communication.domain.actions import DrivingAction
 from selective_communication.domain.enums import (
-    ConflictRole,
     ConflictType,
     DistanceBin,
     GapTrend,
@@ -162,47 +161,6 @@ class PerfectInformationSafetyPlanner:
             # the current local geometry to decide when to change lanes.
             return DrivingAction.DECELERATE
         return self.local_planner.plan(observation, Message.unknown())
-
-
-class CommunicationOraclePlanner(MessageAwareSafetyPlanner):
-    """Oracle benchmark that uses only messages returned by the channel."""
-
-    def __init__(self, policy: HeuristicDrivingPolicy | None = None) -> None:
-        super().__init__(policy)
-        self.local_planner = HeuristicDrivingPlanner(self.policy)
-
-    def plan_full(
-        self,
-        observation: np.ndarray,
-        responses: tuple[NeighborResponse, ...],
-    ) -> DrivingAction:
-        """Use both truthful replies while preserving front/rear semantics."""
-
-        messages = {response.role: response.message for response in responses}
-        front = messages.get(ConflictRole.FRONT)
-        rear = messages.get(ConflictRole.REAR)
-        if (
-            front is not None
-            and rear is not None
-            and front.conflict_type is ConflictType.TIME_CRITICAL_MERGE
-            and rear.conflict_type is ConflictType.TIME_CRITICAL_MERGE
-        ):
-            rear_is_aggressive = rear.intent in (
-                NeighborIntent.ACCELERATE,
-                NeighborIntent.LANE_CHANGE,
-            )
-            if front.intent is NeighborIntent.YIELD and not rear_is_aggressive:
-                return DrivingAction.CHANGE_LANE
-            if (
-                front.intent is NeighborIntent.ACCELERATE
-                and rear.intent is NeighborIntent.YIELD
-            ):
-                return self.local_planner.plan(observation, Message.unknown())
-            local_action = self.plan(observation, Message.unknown())
-            if rear_is_aggressive and local_action is not DrivingAction.CHANGE_LANE:
-                return DrivingAction.DECELERATE
-            return local_action
-        return super().plan_full(observation, responses)
 
 
 class CyclicDrivingPlanner:
