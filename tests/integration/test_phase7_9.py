@@ -6,12 +6,16 @@ from selective_communication.agents.driving.planner import HeuristicDrivingPlann
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, ConflictType
+from selective_communication.domain.metrics import EpisodeMetrics
 from selective_communication.environment.decision_window import DecisionCoordinator
 from selective_communication.environment.lane_change_env import LaneChangeEnv
 from selective_communication.environment.oracle import OracleInformationProvider
 from selective_communication.environment.reward_calculator import RewardCalculator
 from selective_communication.environment.scenario_generator import ScenarioRequest
-from selective_communication.evaluation.oracle_experiment import run_oracle_experiment
+from selective_communication.evaluation.oracle_experiment import (
+    OracleComparison,
+    run_oracle_experiment,
+)
 
 
 def _env(*, conflict_type:
@@ -127,3 +131,34 @@ def test_oracle_provider_is_explicit_normal_info_has_no_hidden_state() -> None:
         assert provider.conflict_message().conflict_type is ConflictType.CLOSING_GAP
     finally:
         env.close()
+
+
+def test_oracle_report_separates_violation_reduction_from_meaningful_benefit() -> None:
+    no_information = EpisodeMetrics(
+        steps=10,
+        safe_lane_change_count=7,
+        ttc_violation_count=1,
+        gap_violation_count=3,
+        task_success=True,
+        net_reward=5.0,
+    )
+    oracle = EpisodeMetrics(
+        steps=10,
+        safe_lane_change_count=0,
+        ttc_violation_count=1,
+        gap_violation_count=2,
+        task_success=False,
+        net_reward=4.0,
+    )
+
+    comparison = OracleComparison(no_information, oracle)
+    report = comparison.oracle_improvement_report
+
+    assert report["collision_rate"]["improved"] is False
+    assert report["ttc_violations"]["improved"] is False
+    assert report["gap_violations"]["improved"] is True
+    assert report["safe_lane_changes"]["improved"] is False
+    assert report["collision_free_task_success"]["improved"] is False
+    assert report["return"]["improved"] is False
+    assert comparison.oracle_improves_safety
+    assert not comparison.oracle_has_meaningful_benefit

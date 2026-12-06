@@ -28,12 +28,106 @@ class OracleComparison:
 
     @property
     def oracle_improves_safety(self) -> bool:
-        """Whether the oracle improves at least one required safety measure."""
+        """Whether the oracle reduces at least one violation count.
+
+        This is intentionally a narrow safety diagnostic, not a task-success
+        or communication-benefit criterion.
+        """
 
         return (
             self.oracle.collision_count < self.no_information.collision_count
             or self.oracle.ttc_violation_count < self.no_information.ttc_violation_count
             or self.oracle.gap_violation_count < self.no_information.gap_violation_count
+        )
+
+    @staticmethod
+    def _rate(metrics: EpisodeMetrics, count: int) -> float:
+        return float(count / metrics.steps) if metrics.steps else 0.0
+
+    @property
+    def oracle_improvement_report(self) -> dict[str, Any]:
+        """Return separate directional comparisons for every outcome dimension."""
+
+        no_information_collision_rate = self._rate(
+            self.no_information, self.no_information.collision_count
+        )
+        oracle_collision_rate = self._rate(self.oracle, self.oracle.collision_count)
+        no_information_ttc_rate = self._rate(
+            self.no_information, self.no_information.ttc_violation_count
+        )
+        oracle_ttc_rate = self._rate(self.oracle, self.oracle.ttc_violation_count)
+        no_information_gap_rate = self._rate(
+            self.no_information, self.no_information.gap_violation_count
+        )
+        oracle_gap_rate = self._rate(self.oracle, self.oracle.gap_violation_count)
+        no_information_task = bool(
+            self.no_information.task_success and self.no_information.collision_count == 0
+        )
+        oracle_task = bool(self.oracle.task_success and self.oracle.collision_count == 0)
+        return {
+            "collision_rate": {
+                "no_information": no_information_collision_rate,
+                "oracle": oracle_collision_rate,
+                "delta_oracle_minus_no_information": (
+                    oracle_collision_rate - no_information_collision_rate
+                ),
+                "improved": oracle_collision_rate < no_information_collision_rate,
+            },
+            "ttc_violations": {
+                "no_information": self.no_information.ttc_violation_count,
+                "oracle": self.oracle.ttc_violation_count,
+                "no_information_rate": no_information_ttc_rate,
+                "oracle_rate": oracle_ttc_rate,
+                "delta_oracle_minus_no_information": (
+                    self.oracle.ttc_violation_count - self.no_information.ttc_violation_count
+                ),
+                "improved": self.oracle.ttc_violation_count
+                < self.no_information.ttc_violation_count,
+            },
+            "gap_violations": {
+                "no_information": self.no_information.gap_violation_count,
+                "oracle": self.oracle.gap_violation_count,
+                "no_information_rate": no_information_gap_rate,
+                "oracle_rate": oracle_gap_rate,
+                "delta_oracle_minus_no_information": (
+                    self.oracle.gap_violation_count - self.no_information.gap_violation_count
+                ),
+                "improved": self.oracle.gap_violation_count
+                < self.no_information.gap_violation_count,
+            },
+            "safe_lane_changes": {
+                "no_information": self.no_information.safe_lane_change_count,
+                "oracle": self.oracle.safe_lane_change_count,
+                "delta_oracle_minus_no_information": (
+                    self.oracle.safe_lane_change_count
+                    - self.no_information.safe_lane_change_count
+                ),
+                "improved": self.oracle.safe_lane_change_count
+                > self.no_information.safe_lane_change_count,
+            },
+            "collision_free_task_success": {
+                "no_information": no_information_task,
+                "oracle": oracle_task,
+                "improved": oracle_task and not no_information_task,
+            },
+            "return": {
+                "no_information": self.no_information.net_reward,
+                "oracle": self.oracle.net_reward,
+                "delta_oracle_minus_no_information": (
+                    self.oracle.net_reward - self.no_information.net_reward
+                ),
+                "improved": self.oracle.net_reward > self.no_information.net_reward,
+            },
+        }
+
+    @property
+    def oracle_has_meaningful_benefit(self) -> bool:
+        """Require collision-free task improvement without fewer safe lane changes."""
+
+        report = self.oracle_improvement_report
+        return bool(
+            report["collision_free_task_success"]["improved"]
+            and report["safe_lane_changes"]["delta_oracle_minus_no_information"] >= 0
         )
 
     @property
@@ -53,6 +147,8 @@ class OracleComparison:
             "no_information": self.no_information.to_mapping(),
             "oracle": self.oracle.to_mapping(),
             "oracle_improves_safety": self.oracle_improves_safety,
+            "oracle_has_meaningful_benefit": self.oracle_has_meaningful_benefit,
+            "oracle_improvement_report": self.oracle_improvement_report,
             "oracle_improves_task_without_more_collisions": (
                 self.oracle_improves_task_without_more_collisions
             ),
