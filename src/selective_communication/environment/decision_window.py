@@ -53,6 +53,7 @@ class DecisionCoordinator:
         self.episode_metrics = EpisodeMetrics()
         self._lane_change_completed_recorded = False
         self._safe_lane_change_recorded = False
+        self._unsafe_lane_change_recorded = False
 
     def step(
         self,
@@ -72,8 +73,15 @@ class DecisionCoordinator:
             if decision.full_communication
             else self.channel.request(decision.request_action)
         )
-        if request.full_communication and hasattr(self.planner, "plan_full"):
-            driving_action = self.planner.plan_full(observation, request.responses)
+        if request.full_communication:
+            plan_full = getattr(self.planner, "plan_full", None)
+            if plan_full is None:
+                raise TypeError(
+                    "Full communication requires a planner.plan_full(observation, "
+                    "responses) method; refusing to silently reduce two replies "
+                    "to one message"
+                )
+            driving_action = plan_full(observation, request.responses)
         else:
             driving_action = self.planner.plan(observation, request.message)
         try:
@@ -86,11 +94,6 @@ class DecisionCoordinator:
         next_observation, physical_reward, terminated, truncated, info = self.env.step(
             driving_action
         )
-        breakdown = self.reward_calculator.calculate(
-            progress_reward=physical_reward,
-            info=info,
-            communication_cost=request.cost,
-        )
         lane_change_completed = bool(info.get("lane_change_completed", False))
         new_lane_change_completion = (
             lane_change_completed and not self._lane_change_completed_recorded
@@ -101,6 +104,23 @@ class DecisionCoordinator:
         new_safe_lane_change = safe_lane_change and not self._safe_lane_change_recorded
         if new_safe_lane_change:
             self._safe_lane_change_recorded = True
+        unsafe_lane_change = bool(info.get("unsafe_lane_change", False))
+        new_unsafe_lane_change = unsafe_lane_change and not self._unsafe_lane_change_recorded
+        if new_unsafe_lane_change:
+            self._unsafe_lane_change_recorded = True
+
+        # The environment reports whether the current state is safe/unsafe.
+        # Reward bonuses and penalties are events, so pass one-time flags to
+        # the calculator to avoid charging the same completed lane change on
+        # every later timestep.
+        reward_info = dict(info)
+        reward_info["safe_lane_change"] = new_safe_lane_change
+        reward_info["unsafe_lane_change"] = new_unsafe_lane_change
+        breakdown = self.reward_calculator.calculate(
+            progress_reward=physical_reward,
+            info=reward_info,
+            communication_cost=request.cost,
+        )
         metrics = StepMetrics(
             collision=bool(info["collision"]),
             safe_lane_change=new_safe_lane_change,
@@ -119,7 +139,7 @@ class DecisionCoordinator:
             full_communication=request.full_communication,
             deadline_failure=bool(info.get("deadline_failure", False)),
             merge_success=bool(info.get("merge_success", False)),
-            unsafe_lane_change=bool(info.get("unsafe_lane_change", False)),
+            unsafe_lane_change=new_unsafe_lane_change,
             lane_change_attempted=driving_action is DrivingAction.CHANGE_LANE,
             lane_change_completed=new_lane_change_completion,
         )

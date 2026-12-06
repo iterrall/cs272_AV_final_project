@@ -41,6 +41,28 @@ class _FixedRequestPolicy:
         return CommunicationDecision.request(self.action)
 
 
+class _RecordingFullPlanner:
+    """Planner double that proves both full-communication replies arrive."""
+
+    def __init__(self) -> None:
+        self.responses = None
+
+    def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
+        del observation, message
+        return DrivingAction.KEEP_SPEED
+
+    def plan_full(self, observation: np.ndarray, responses) -> DrivingAction:
+        del observation
+        self.responses = tuple(responses)
+        return DrivingAction.KEEP_SPEED
+
+
+class _PlanOnlyPlanner:
+    def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
+        del observation, message
+        return DrivingAction.KEEP_SPEED
+
+
 class _ContradictoryChannel:
     """Delegate the real channel, replacing only its received message."""
 
@@ -201,3 +223,92 @@ def test_full_planner_does_not_brake_for_a_far_opening_conflict() -> None:
     )
 
     assert action is DrivingAction.CHANGE_LANE
+
+
+def test_full_communication_passes_both_replies_to_the_driving_planner() -> None:
+    scenario = ScenarioRequest(
+        conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+        conflict_role=ConflictRole.FRONT,
+        target_distance=20.0,
+        relative_speed=0.0,
+        background_vehicle_count=0,
+    )
+    env = LaneChangeEnv(EnvironmentConfig(communication_cost=0.0), scenario_request=scenario)
+    planner = _RecordingFullPlanner()
+    try:
+        env.reset(seed=22)
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=planner,
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+        result = coordinator.step(CommunicationDecision.full_information())
+
+        assert result.request.full_communication
+        assert planner.responses is not None
+        assert len(planner.responses) == 2
+        assert tuple(response.role for response in planner.responses) == (
+            ConflictRole.FRONT,
+            ConflictRole.REAR,
+        )
+    finally:
+        env.close()
+
+
+def test_full_communication_does_not_silently_fallback_to_one_message() -> None:
+    env = LaneChangeEnv(EnvironmentConfig(communication_cost=0.0))
+    try:
+        env.reset(seed=22)
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=_PlanOnlyPlanner(),
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+
+        with pytest.raises(TypeError, match=r"requires a planner\.plan_full"):
+            coordinator.step(CommunicationDecision.full_information())
+    finally:
+        env.close()
+
+
+def test_full_yield_reply_does_not_force_an_unsafe_lane_change() -> None:
+    planner = MessageAwareSafetyPlanner()
+    observation = np.asarray([20.0, 0.0, 1.0, 4.0, 0.0, 4.0, 0.0, 0.0], dtype=np.float32)
+    action = planner.plan_full(
+        observation,
+        (
+            NeighborResponse(
+                role=ConflictRole.FRONT,
+                vehicle_id="front",
+                message=Message.time_critical(NeighborIntent.YIELD),
+            ),
+            NeighborResponse(
+                role=ConflictRole.REAR,
+                vehicle_id="rear",
+                message=Message.time_critical(NeighborIntent.MAINTAIN),
+            ),
+        ),
+    )
+
+    assert action is DrivingAction.DECELERATE
+
+
+def test_time_critical_summary_prefers_the_more_conservative_intent() -> None:
+    responses = (
+        NeighborResponse(
+            role=ConflictRole.FRONT,
+            vehicle_id="front",
+            message=Message.time_critical(NeighborIntent.YIELD),
+        ),
+        NeighborResponse(
+            role=ConflictRole.REAR,
+            vehicle_id="rear",
+            message=Message.time_critical(NeighborIntent.ACCELERATE),
+        ),
+    )
+
+    summary = CommunicationChannel.aggregate_messages(responses)
+
+    assert summary.intent is NeighborIntent.ACCELERATE

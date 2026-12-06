@@ -293,6 +293,45 @@ def test_full_communication_baseline_records_requests_and_safe_merge() -> None:
         env.close()
 
 
+def test_unsafe_lane_change_penalty_is_charged_once_per_completed_event() -> None:
+    scenario = ScenarioRequest(
+        conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+        conflict_role=ConflictRole.FRONT,
+        target_distance=20.0,
+        relative_speed=0.0,
+        background_vehicle_count=0,
+        front_intent=NeighborIntent.YIELD,
+        rear_intent=NeighborIntent.MAINTAIN,
+        merge_deadline_steps=5,
+        merge_window_start_step=0,
+        merge_window_end_step=0,
+    )
+    env = LaneChangeEnv(
+        EnvironmentConfig(
+            communication_cost=0.0,
+            time_critical_episode_duration_seconds=8.0,
+        ),
+        scenario_request=scenario,
+    )
+    try:
+        env.reset(seed=8)
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=MessageAwareSafetyPlanner(),
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+
+        for _ in range(3):
+            result = coordinator.step(CommunicationDecision.full_information())
+            if result.terminated or result.truncated:
+                break
+
+        assert coordinator.episode_metrics.unsafe_lane_change_count == 1
+    finally:
+        env.close()
+
+
 def test_communication_can_avoid_collision_without_claiming_task_success() -> None:
     comparison = run_oracle_experiment(
         EnvironmentConfig(episode_duration_seconds=3.0),

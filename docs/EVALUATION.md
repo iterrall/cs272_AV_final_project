@@ -17,7 +17,7 @@ The final evaluation is split into three layers:
 | Method | Request behavior | Driving behavior |
 | --- | --- | --- |
 | `no_communication` | no request; unknown message | MPC when a checkpoint is supplied |
-| `full_communication` | front and rear replies every step; two costs | MPC using a deterministic reduction of both replies |
+| `full_communication` | front and rear replies every step; two costs | planner-specific full-response path; legacy MPC uses a conservative six-bit reduction |
 | `random_request` | seeded no/front/rear request | MPC |
 | `planning_value` | local-kinematic analytic value score | MPC |
 | `rl_request_policy` | PPO no/front/rear request | MPC |
@@ -28,10 +28,16 @@ neighbors, a configurable merge window/deadline, and hidden `yield`, `maintain`,
 or `lane_change` intentions. The paired actors have the same initial kinematics across intent
 conditions, so the intent cannot be inferred from the initial local observation.
 
-Full communication is an upper-bound information benchmark. It calls the dedicated
+Full communication is an upper-bound channel-access benchmark. It calls the dedicated
 `request_all()` channel operation, keeps both response bit vectors in the trajectory, and
-charges `2 * communication_cost` per decision window. The normal request policies still
-use the one-request limit.
+charges `2 * communication_cost` per decision window. A driving planner used with this
+condition must implement `plan_full(observation, responses)`; the coordinator refuses to
+silently pass only one reply to a planner that lacks that hook. The heuristic planner uses
+both replies directly. The current six-bit world-model checkpoint cannot encode two replies
+jointly, so its explicit `plan_full` compatibility path applies a conservative deterministic
+summary. This is a limitation of the legacy checkpoint architecture, not evidence that the
+MPC received both messages independently. A true dual-message MPC comparison requires
+retraining a model with a two-message input representation.
 
 ## Metric definitions
 

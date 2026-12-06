@@ -58,7 +58,7 @@ class MessageAwareSafetyPlanner:
             if message.intent is NeighborIntent.YIELD:
                 # a YIELD reply is permission to merge, not necessarily
                 # a command to merge through an unsafe current gap.
-                return self.policy.select_action(local)
+                return self._action_with_yield_permission(local)
             return self._time_critical_action(message)
         if message.is_unknown and self._visible_gap_is_ambiguous(observation):
             # Without a reply, leave a larger margin around a time-critical
@@ -89,7 +89,12 @@ class MessageAwareSafetyPlanner:
         ):
             return DrivingAction.DECELERATE
         if any(message.intent is NeighborIntent.YIELD for message in time_messages):
-            return DrivingAction.CHANGE_LANE
+            # Full communication provides more information, but it does not
+            # make a currently unsafe physical gap safe.  Preserve the same
+            # geometry check used for a single YIELD reply.
+            return self._action_with_yield_permission(
+                LocalObservation.from_array(observation)
+            )
         if any(
             message.conflict_type in (ConflictType.CLOSING_GAP, ConflictType.INCOMING_MERGE)
             and self._message_indicates_risk(message)
@@ -103,6 +108,17 @@ class MessageAwareSafetyPlanner:
         """Treat only near or closing ordinary conflicts as immediate risk."""
 
         return message.distance_bin is DistanceBin.NEAR or message.gap_trend is GapTrend.CLOSING
+
+    def _action_with_yield_permission(self, local: LocalObservation) -> DrivingAction:
+        """Use a yield reply only when the currently visible gap is safe."""
+
+        if local.ego_lane_index == local.target_lane_index:
+            return DrivingAction.KEEP_SPEED
+        if min(local.target_front_distance, local.target_rear_distance) < (
+            self.policy.safe_gap_threshold
+        ):
+            return DrivingAction.DECELERATE
+        return self.policy.select_action(local)
 
     @staticmethod
     def _time_critical_action(message: Message) -> DrivingAction:

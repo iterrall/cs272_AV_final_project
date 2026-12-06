@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -10,6 +11,10 @@ import torch
 from selective_communication.data.dataset import ObservationNormalizer
 from selective_communication.domain.actions import DrivingAction
 from selective_communication.domain.messages import Message
+from selective_communication.environment.communication_channel import (
+    CommunicationChannel,
+    NeighborResponse,
+)
 from selective_communication.world_model.model import SelectiveCommunicationWorldModel
 
 
@@ -70,6 +75,7 @@ class RandomShootingMPC:
         self.last_planning_score: float | None = None
         self.last_action_sequence: np.ndarray | None = None
         self.last_message_was_unknown = False
+        self.last_full_messages: tuple[Message, ...] = ()
 
     def _prepare_observation(self, observation: np.ndarray) -> np.ndarray:
         values = np.asarray(observation, dtype=np.float32)
@@ -144,6 +150,28 @@ class RandomShootingMPC:
         """Alias matching common planner terminology."""
 
         return self.plan(observation, message)
+
+    def plan_full(
+        self,
+        observation: np.ndarray,
+        responses: Sequence[NeighborResponse],
+    ) -> DrivingAction:
+        """Plan after receiving every full-communication response.
+
+        The current checkpoint schema accepts one six-bit message, so the MPC
+        still needs a compatibility summary.  Keeping this as an explicit
+        method is important: the coordinator must not silently discard one of
+        the full-communication replies.  The original responses are retained
+        for diagnostics, while ``aggregate_messages`` performs the documented
+        conservative reduction for the legacy model input.
+        """
+
+        full_messages = tuple(response.message for response in responses)
+        if not full_messages:
+            raise ValueError("Full communication must provide at least one response")
+        self.last_full_messages = full_messages
+        summary = CommunicationChannel.aggregate_messages(tuple(responses))
+        return self.plan(observation, summary)
 
 
 ModelBasedDrivingPlanner = RandomShootingMPC

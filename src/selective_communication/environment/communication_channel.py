@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from selective_communication.domain.actions import RequestAction
-from selective_communication.domain.enums import ConflictRole
+from selective_communication.domain.enums import ConflictRole, ConflictType, NeighborIntent
 from selective_communication.domain.messages import Message
 
 
@@ -127,7 +127,7 @@ class CommunicationChannel:
             self.provider.query_neighbor(RequestAction.ASK_FRONT),
             self.provider.query_neighbor(RequestAction.ASK_REAR),
         )
-        message = self._aggregate_messages(responses)
+        message = self.aggregate_messages(responses)
         self._last_result = CommunicationResult(
             request_action=RequestAction.NO_REQUEST,
             message=message,
@@ -141,17 +141,46 @@ class CommunicationChannel:
         return self._last_result
 
     @staticmethod
-    def _aggregate_messages(responses: tuple[NeighborResponse, ...]) -> Message:
-        """Create a conservative scalar message for legacy driving planners."""
+    def aggregate_messages(responses: tuple[NeighborResponse, ...]) -> Message:
+        """Create a conservative scalar summary for single-message planners.
+
+        The full-communication channel preserves every response in
+        :attr:`CommunicationResult.responses`.  This summary exists only for
+        planners whose model was trained with the legacy six-bit, single-message
+        input.  Time-critical replies need an explicit priority because their
+        distance and trend fields are intentionally empty; selecting by those
+        fields previously made the result depend on response order and silently
+        discarded the rear intent.
+        """
 
         known = [response.message for response in responses if not response.message.is_unknown]
         if not known:
             return Message.unknown()
 
+        time_critical = [
+            message
+            for message in known
+            if message.conflict_type is ConflictType.TIME_CRITICAL_MERGE
+        ]
+        if time_critical:
+            # A scalar fallback cannot encode both intents.  Prefer the most
+            # conservative intent so a planner that only consumes ``message``
+            # does not accidentally treat an aggressive neighbor as benign.
+            intent_priority = {
+                NeighborIntent.ACCELERATE: 0,
+                NeighborIntent.LANE_CHANGE: 0,
+                NeighborIntent.MAINTAIN: 1,
+                NeighborIntent.YIELD: 2,
+            }
+            return min(
+                time_critical,
+                key=lambda message: intent_priority[message.intent],
+            )
+
         conflicts = [
             message
             for message in known
-            if message.conflict_type.value != "no_conflict"
+            if message.conflict_type is not ConflictType.NO_CONFLICT
         ]
         candidates = conflicts or known
         # Conflict replies take precedence.  Ties are resolved by the compact
@@ -165,3 +194,7 @@ class CommunicationChannel:
             ),
         )
         return selected
+
+    # Keep the old private name available for notebooks created before the
+    # public summary method was introduced.
+    _aggregate_messages = aggregate_messages
