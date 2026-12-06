@@ -216,6 +216,12 @@ class TimeCriticalMergeBehavior(NeighborBehavior):
             target_speed = ego_vehicle.speed + self.config.maximum_behavior_acceleration
         else:
             target_speed = ego_vehicle.speed
+        # time-critical actors are ControlledVehicles. their Road.act() call
+        # replaces a low-level vehicle.action dict, so set the controller's
+        # target speed instead of writing an action that will be discarded.
+        if hasattr(vehicle, "target_speed"):
+            vehicle.target_speed = float(target_speed)
+            return
         acceleration = np.clip(
             target_speed - vehicle.speed,
             -self.config.maximum_behavior_acceleration,

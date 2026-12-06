@@ -21,6 +21,10 @@ from .runner import (
     save_evaluation_run,
     scenario_grid,
 )
+from .selective_experiment import (
+    SelectiveCommunicationComparison,
+    run_selective_vs_no_communication_experiment,
+)
 
 __all__ = [
     "BaselineEvaluation",
@@ -31,6 +35,8 @@ __all__ = [
     "evaluate_required_baselines",
     "required_baseline_factories",
     "run_oracle_experiment",
+    "SelectiveCommunicationComparison",
+    "run_selective_vs_no_communication_experiment",
     "EvaluationMethod",
     "EvaluationRun",
     "build_evaluation_methods",
