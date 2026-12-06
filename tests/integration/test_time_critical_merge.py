@@ -2,10 +2,15 @@
 
 import numpy as np
 
-from selective_communication.agents.driving.planner import MessageAwareSafetyPlanner
+from selective_communication.agents.driving.planner import (
+    HeuristicDrivingPlanner,
+    MessageAwareSafetyPlanner,
+    OracleSafetyPlanner,
+)
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, ConflictType, NeighborIntent
+from selective_communication.domain.messages import Message
 from selective_communication.environment.decision_window import DecisionCoordinator
 from selective_communication.environment.lane_change_env import LaneChangeEnv
 from selective_communication.environment.oracle import OracleInformationProvider
@@ -136,6 +141,102 @@ def test_oracle_uses_hidden_intent_to_complete_the_merge_without_more_collisions
     assert comparison.oracle.task_success
     assert comparison.oracle.collision_count <= comparison.no_information.collision_count
     assert comparison.oracle_improves_task_without_more_collisions
+
+
+def test_oracle_completes_feasible_hidden_intent_merges_before_deadline() -> None:
+    cases = (
+        (NeighborIntent.ACCELERATE, NeighborIntent.YIELD, 8),
+        (NeighborIntent.YIELD, NeighborIntent.ACCELERATE, 7),
+    )
+    for front_intent, rear_intent, seed in cases:
+        env = LaneChangeEnv(
+            EnvironmentConfig(
+                communication_cost=0.0,
+                time_critical_episode_duration_seconds=8.0,
+            ),
+            scenario_request=_request(front_intent, rear_intent),
+            debug=True,
+        )
+        try:
+            env.reset(seed=seed)
+            provider = OracleInformationProvider(env, env.project_config)
+            coordinator = DecisionCoordinator(
+                env=env,
+                channel=env.create_communication_channel(),
+                planner=OracleSafetyPlanner(provider),
+                reward_calculator=RewardCalculator(env.project_config),
+            )
+
+            for _ in range(5):
+                result = coordinator.step(RequestAction.NO_REQUEST)
+                if result.terminated or result.truncated:
+                    break
+
+            metrics = coordinator.episode_metrics
+            assert metrics.task_success
+            assert metrics.collision_count == 0
+            assert metrics.safe_lane_change_count > 0
+        finally:
+            env.close()
+
+
+def test_oracle_experiment_exact_accelerate_yield_case_is_safe() -> None:
+    """The sweep case must use the same experiment path as this regression."""
+    comparison = run_oracle_experiment(
+        EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
+        seed=8,
+        scenario_request=ScenarioRequest(
+            conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+            conflict_role=ConflictRole.FRONT,
+            target_distance=10.0,
+            relative_speed=5.0,
+            background_vehicle_count=0,
+            front_intent=NeighborIntent.ACCELERATE,
+            rear_intent=NeighborIntent.YIELD,
+            merge_deadline_steps=5,
+            merge_window_start_step=0,
+            merge_window_end_step=5,
+        ),
+        max_steps=5,
+    )
+
+    assert comparison.oracle.collision_count == 0
+    assert comparison.oracle.task_success
+    assert comparison.oracle.safe_lane_change_count > 0
+
+    hidden_intent_comparison = run_oracle_experiment(
+        EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
+        seed=242,
+        scenario_request=_request(
+            NeighborIntent.YIELD,
+            NeighborIntent.MAINTAIN,
+            distance=20.0,
+        ),
+        max_steps=1,
+    )
+    assert hidden_intent_comparison.oracle.task_success
+    assert not hidden_intent_comparison.no_information.task_success
+
+
+def test_oracle_hidden_intent_changes_action_when_it_is_decision_relevant() -> None:
+    env = LaneChangeEnv(
+        EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
+        scenario_request=_request(
+            NeighborIntent.YIELD,
+            NeighborIntent.MAINTAIN,
+            distance=20.0,
+        ),
+        debug=True,
+    )
+    try:
+        observation, _ = env.reset(seed=8)
+        oracle = OracleSafetyPlanner(OracleInformationProvider(env, env.project_config))
+        no_information = HeuristicDrivingPlanner()
+
+        assert no_information.plan(observation, Message.unknown()) is DrivingAction.DECELERATE
+        assert oracle.plan(observation, Message.unknown()) is DrivingAction.CHANGE_LANE
+    finally:
+        env.close()
 
 
 def test_correct_intent_query_can_complete_a_safe_merge() -> None:

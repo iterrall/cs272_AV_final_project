@@ -117,29 +117,50 @@ class MessageAwareSafetyPlanner:
 class OracleSafetyPlanner:
     """Planner allowed to use true hidden information in the oracle experiment."""
 
-    def __init__(self, provider: OracleInformationProvider) -> None:
+    def __init__(
+        self,
+        provider: OracleInformationProvider,
+        policy: HeuristicDrivingPolicy | None = None,
+    ) -> None:
         self.provider = provider
+        self.policy = policy or HeuristicDrivingPolicy()
+        self.local_planner = HeuristicDrivingPlanner(self.policy)
         self.messages_seen: list[Message] = []
 
     def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
-        del observation, message
+        del message
         hidden = self.provider.hidden_state()
         if hidden.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
             front_intent = hidden.front_intent
             rear_intent = hidden.rear_intent
-            if rear_intent in (NeighborIntent.ACCELERATE, NeighborIntent.LANE_CHANGE):
-                return DrivingAction.DECELERATE
-            if front_intent is NeighborIntent.YIELD:
+            rear_is_aggressive = rear_intent in (
+                NeighborIntent.ACCELERATE,
+                NeighborIntent.LANE_CHANGE,
+            )
+            if (
+                front_intent is NeighborIntent.ACCELERATE
+                and rear_intent is NeighborIntent.YIELD
+            ):
+                # Hidden intent does not make an initially unsafe gap safe.
+                # Let the local geometry choose the merge timing in this
+                # favorable case, while retaining the intent as context.
+                return self.local_planner.plan(observation, Message.unknown())
+            if front_intent is NeighborIntent.YIELD and not rear_is_aggressive:
                 return DrivingAction.CHANGE_LANE
-            return DrivingAction.KEEP_SPEED
+            local_action = self.local_planner.plan(observation, Message.unknown())
+            if rear_is_aggressive and local_action is not DrivingAction.CHANGE_LANE:
+                return DrivingAction.DECELERATE
+            return local_action
         oracle_message = self.provider.conflict_message()
         self.messages_seen.append(oracle_message)
         if oracle_message.conflict_type in (
             ConflictType.CLOSING_GAP,
             ConflictType.INCOMING_MERGE,
-        ):
+        ) and oracle_message.distance_bin is DistanceBin.NEAR:
+            # Near conflicts remain conservative; medium/far conflicts use
+            # the current local geometry to decide when to change lanes.
             return DrivingAction.DECELERATE
-        return DrivingAction.KEEP_SPEED
+        return self.local_planner.plan(observation, Message.unknown())
 
 
 class CyclicDrivingPlanner:

@@ -167,7 +167,7 @@ def test_oracle_report_separates_violation_reduction_from_meaningful_benefit() -
     assert not comparison.oracle_has_meaningful_benefit
 
 
-def test_oracle_closing_gap_trace_exposes_static_over_braking() -> None:
+def test_oracle_closing_gap_trace_uses_local_gap_after_initial_risk() -> None:
     scenario = ScenarioRequest(
         conflict_type=ConflictType.CLOSING_GAP,
         conflict_role=ConflictRole.REAR,
@@ -205,6 +205,6 @@ def test_oracle_closing_gap_trace_exposes_static_over_braking() -> None:
             env.close()
 
     assert DrivingAction.CHANGE_LANE in actions["heuristic"]
-    assert actions["oracle"] == [DrivingAction.DECELERATE] * 5
+    assert DrivingAction.CHANGE_LANE in actions["oracle"]
     assert outcomes["heuristic"].safe_lane_change_count > 0
-    assert outcomes["oracle"].safe_lane_change_count == 0
+    assert outcomes["oracle"].safe_lane_change_count > 0
