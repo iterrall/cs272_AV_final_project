@@ -52,6 +52,13 @@ class MessageAwareSafetyPlanner:
     def plan(self, observation: np.ndarray, message: Message) -> DrivingAction:
         self.messages_seen.append(message)
         if message.conflict_type is ConflictType.TIME_CRITICAL_MERGE:
+            local = LocalObservation.from_array(observation)
+            if local.ego_lane_index == local.target_lane_index:
+                return DrivingAction.KEEP_SPEED
+            if message.intent is NeighborIntent.YIELD:
+                # a YIELD reply is permission to merge, not necessarily
+                # a command to merge through an unsafe current gap.
+                return self.policy.select_action(local)
             return self._time_critical_action(message)
         if message.is_unknown and self._visible_gap_is_ambiguous(observation):
             # Without a reply, leave a larger margin around a time-critical
@@ -141,12 +148,22 @@ class PerfectInformationSafetyPlanner:
                 front_intent is NeighborIntent.ACCELERATE
                 and rear_intent is NeighborIntent.YIELD
             ):
+                local = LocalObservation.from_array(observation)
+                if min(local.target_front_distance, local.target_rear_distance) >= (
+                    2.0 * self.policy.safe_gap_threshold
+                ):
+                    return DrivingAction.CHANGE_LANE
                 # hidden intent does not make an initially unsafe gap safe.
                 # local geometry chooses the merge timing in this
                 # favorable case, while retaining the intent as context.
                 return self.local_planner.plan(observation, Message.unknown())
             if front_intent is NeighborIntent.YIELD and not rear_is_aggressive:
-                return DrivingAction.CHANGE_LANE
+                local = LocalObservation.from_array(observation)
+                if min(local.target_front_distance, local.target_rear_distance) >= (
+                    2.0 * self.policy.safe_gap_threshold
+                ):
+                    return DrivingAction.CHANGE_LANE
+                return self.local_planner.plan(observation, Message.unknown())
             local_action = self.local_planner.plan(observation, Message.unknown())
             if rear_is_aggressive and local_action is not DrivingAction.CHANGE_LANE:
                 return DrivingAction.DECELERATE

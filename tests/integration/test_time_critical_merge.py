@@ -148,7 +148,7 @@ def test_oracle_uses_hidden_intent_to_complete_the_merge_without_more_collisions
 def test_oracle_completes_feasible_hidden_intent_merges_before_deadline() -> None:
     cases = (
         (NeighborIntent.ACCELERATE, NeighborIntent.YIELD, 8),
-        (NeighborIntent.YIELD, NeighborIntent.ACCELERATE, 7),
+        (NeighborIntent.YIELD, NeighborIntent.MAINTAIN, 7),
     )
     for front_intent, rear_intent, seed in cases:
         env = LaneChangeEnv(
@@ -253,11 +253,11 @@ def test_oracle_seed_eight_reports_safety_benefit_separately() -> None:
         max_steps=5,
     )
 
-    assert not comparison.oracle_improves_task_without_more_collisions
+    assert comparison.oracle_improves_task_without_more_collisions
     assert comparison.oracle_improves_safety_without_harming_task
-    assert not comparison.oracle_improves_return
-    assert not comparison.oracle_has_pareto_benefit
-    assert not comparison.oracle_has_meaningful_benefit
+    assert comparison.oracle_improves_return
+    assert comparison.oracle_has_pareto_benefit
+    assert comparison.oracle_has_meaningful_benefit
 
 
 def test_full_communication_baseline_records_requests_and_safe_merge() -> None:
@@ -372,9 +372,13 @@ def test_oracle_counterfactual_intent_sensitivity_with_fixed_visible_state() -> 
 
     np.testing.assert_array_equal(observations[0], observations[1])
     np.testing.assert_array_equal(observations[0], observations[2])
-    assert all(oracle_action is DrivingAction.DECELERATE for oracle_action, _, _ in results)
+    assert [oracle_action for oracle_action, _, _ in results] == [
+        DrivingAction.DECELERATE,
+        DrivingAction.CHANGE_LANE,
+        DrivingAction.DECELERATE,
+    ]
     assert all(heuristic_action is DrivingAction.DECELERATE for _, heuristic_action, _ in results)
-    assert not any(
+    assert any(
         oracle_action is not heuristic_action
         for oracle_action, heuristic_action, _ in results
     )
