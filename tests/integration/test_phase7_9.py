@@ -4,7 +4,7 @@ import numpy as np
 
 from selective_communication.agents.driving.planner import (
     HeuristicDrivingPlanner,
-    OracleSafetyPlanner,
+    PerfectInformationSafetyPlanner,
 )
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
@@ -189,7 +189,7 @@ def test_oracle_closing_gap_trace_uses_local_gap_after_initial_risk() -> None:
             env.reset(seed=7)
             planner = HeuristicDrivingPlanner()
             if name == "oracle":
-                planner = OracleSafetyPlanner(
+                planner = PerfectInformationSafetyPlanner(
                     OracleInformationProvider(env, env.project_config)
                 )
             coordinator = DecisionCoordinator(

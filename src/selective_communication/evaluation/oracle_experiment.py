@@ -6,15 +6,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from selective_communication.agents.driving.planner import (
+    CommunicationOraclePlanner,
     HeuristicDrivingPlanner,
-    OracleSafetyPlanner,
 )
+from selective_communication.agents.request_policies import CommunicationDecision
 from selective_communication.config.schemas import EnvironmentConfig
-from selective_communication.domain.actions import RequestAction
 from selective_communication.domain.metrics import EpisodeMetrics
 from selective_communication.environment.decision_window import DecisionCoordinator
 from selective_communication.environment.lane_change_env import LaneChangeEnv
-from selective_communication.environment.oracle import OracleInformationProvider
 from selective_communication.environment.reward_calculator import RewardCalculator
 from selective_communication.environment.scenario_generator import ScenarioRequest
 
@@ -207,11 +206,12 @@ class OracleComparison:
 
 def _run_episode(
     env: LaneChangeEnv,
-    planner: HeuristicDrivingPlanner | OracleSafetyPlanner,
+    planner: HeuristicDrivingPlanner | CommunicationOraclePlanner,
     config: EnvironmentConfig,
     *,
     seed: int,
     max_steps: int,
+    request_decision: CommunicationDecision,
 ) -> EpisodeMetrics:
     env.reset(seed=seed)
     coordinator = DecisionCoordinator(
@@ -221,7 +221,7 @@ def _run_episode(
         reward_calculator=RewardCalculator(config),
     )
     for _ in range(max_steps):
-        result = coordinator.step(RequestAction.NO_REQUEST)
+        result = coordinator.step(request_decision)
         if result.terminated or result.truncated:
             break
     return coordinator.episode_metrics
@@ -234,10 +234,10 @@ def run_oracle_experiment(
     scenario_request: ScenarioRequest,
     max_steps: int = 1,
 ) -> OracleComparison:
-    """Compare a local-only heuristic against a free-information oracle."""
+    """Compare no communication against a channel-based full-communication oracle."""
 
     no_information_env = LaneChangeEnv(config, scenario_request=scenario_request)
-    oracle_env = LaneChangeEnv(config, scenario_request=scenario_request, debug=True)
+    oracle_env = LaneChangeEnv(config, scenario_request=scenario_request)
     try:
         no_information_metrics = _run_episode(
             no_information_env,
@@ -245,14 +245,15 @@ def run_oracle_experiment(
             config,
             seed=seed,
             max_steps=max_steps,
+            request_decision=CommunicationDecision.no_request(),
         )
-        oracle_provider = OracleInformationProvider(oracle_env, config)
         oracle_metrics = _run_episode(
             oracle_env,
-            OracleSafetyPlanner(oracle_provider),
+            CommunicationOraclePlanner(),
             config,
             seed=seed,
             max_steps=max_steps,
+            request_decision=CommunicationDecision.full_information(),
         )
         return OracleComparison(no_information_metrics, oracle_metrics)
     finally:

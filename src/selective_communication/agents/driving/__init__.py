@@ -2,10 +2,11 @@
 
 from .heuristic_policy import HeuristicDrivingPolicy
 from .planner import (
+    CommunicationOraclePlanner,
     CyclicDrivingPlanner,
     HeuristicDrivingPlanner,
     MessageAwareSafetyPlanner,
-    OracleSafetyPlanner,
+    PerfectInformationSafetyPlanner,
 )
 from .random_planner import RandomDrivingPlanner
 
@@ -17,7 +18,8 @@ __all__ = [
     "ModelBasedDrivingPlanner",
     "RandomShootingMPC",
     "MessageAwareSafetyPlanner",
-    "OracleSafetyPlanner",
+    "CommunicationOraclePlanner",
+    "PerfectInformationSafetyPlanner",
     "RandomDrivingPlanner",
 ]
 

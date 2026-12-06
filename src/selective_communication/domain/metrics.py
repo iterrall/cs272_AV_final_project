@@ -65,6 +65,8 @@ class StepMetrics:
     deadline_failure: bool = False
     merge_success: bool = False
     unsafe_lane_change: bool = False
+    lane_change_attempted: bool = False
+    lane_change_completed: bool = False
 
     def to_mapping(self) -> dict[str, Any]:
         """Return JSON-compatible metrics for logs and manifests."""
@@ -88,6 +90,8 @@ class StepMetrics:
             "deadline_failure": self.deadline_failure,
             "merge_success": self.merge_success,
             "unsafe_lane_change": self.unsafe_lane_change,
+            "lane_change_attempted": self.lane_change_attempted,
+            "lane_change_completed": self.lane_change_completed,
         }
 
 
@@ -103,6 +107,8 @@ class EpisodeMetrics:
     deadline_failure_count: int = 0
     unsafe_lane_change_count: int = 0
     merge_success_count: int = 0
+    lane_change_attempt_count: int = 0
+    lane_change_completed_count: int = 0
     task_success: bool = False
     request_count: int = 0
     full_communication_count: int = 0
@@ -122,10 +128,15 @@ class EpisodeMetrics:
         self.deadline_failure_count += int(metrics.deadline_failure)
         self.unsafe_lane_change_count += int(metrics.unsafe_lane_change)
         self.merge_success_count += int(metrics.merge_success)
+        self.lane_change_attempt_count += int(metrics.lane_change_attempted)
+        self.lane_change_completed_count += int(metrics.lane_change_completed)
 
-        # task success is an episode-level outcome
-        # a later collision invalidates an earlier successfully completed lane change
-        self.task_success = self.safe_lane_change_count > 0 and self.collision_count == 0
+        # task success is an episode-level outcome. a later collision invalidates
+        # an earlier completion, and a lane change without task completion is
+        # not sufficient for time-critical merge success.
+        self.task_success = (self.task_success or metrics.task_success) and (
+            self.collision_count == 0
+        )
         requested_slots = metrics.requested_slots
         if requested_slots == 0 and metrics.request_action is not RequestAction.NO_REQUEST:
             # backward-compatible fallback for manually constructed metrics.
@@ -148,7 +159,11 @@ class EpisodeMetrics:
         self.deadline_failure_count += other.deadline_failure_count
         self.unsafe_lane_change_count += other.unsafe_lane_change_count
         self.merge_success_count += other.merge_success_count
-        self.task_success = self.task_success or other.task_success
+        self.lane_change_attempt_count += other.lane_change_attempt_count
+        self.lane_change_completed_count += other.lane_change_completed_count
+        self.task_success = (self.task_success or other.task_success) and (
+            self.collision_count == 0
+        )
         self.request_count += other.request_count
         self.full_communication_count += other.full_communication_count
         self.transmitted_bits += other.transmitted_bits
@@ -176,6 +191,8 @@ class EpisodeMetrics:
             "deadline_failure_count": self.deadline_failure_count,
             "unsafe_lane_change_count": self.unsafe_lane_change_count,
             "merge_success_count": self.merge_success_count,
+            "lane_change_attempt_count": self.lane_change_attempt_count,
+            "lane_change_completed_count": self.lane_change_completed_count,
             "task_success": self.task_success,
             "request_count": self.request_count,
             "full_communication_count": self.full_communication_count,

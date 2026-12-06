@@ -5,7 +5,7 @@ import numpy as np
 from selective_communication.agents.driving.planner import (
     HeuristicDrivingPlanner,
     MessageAwareSafetyPlanner,
-    OracleSafetyPlanner,
+    PerfectInformationSafetyPlanner,
 )
 from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
@@ -164,7 +164,7 @@ def test_oracle_completes_feasible_hidden_intent_merges_before_deadline() -> Non
             coordinator = DecisionCoordinator(
                 env=env,
                 channel=env.create_communication_channel(),
-                planner=OracleSafetyPlanner(provider),
+                planner=PerfectInformationSafetyPlanner(provider),
                 reward_calculator=RewardCalculator(env.project_config),
             )
 
@@ -231,7 +231,7 @@ def test_oracle_hidden_intent_changes_action_when_it_is_decision_relevant() -> N
     )
     try:
         observation, _ = env.reset(seed=8)
-        oracle = OracleSafetyPlanner(OracleInformationProvider(env, env.project_config))
+        oracle = PerfectInformationSafetyPlanner(OracleInformationProvider(env, env.project_config))
         no_information = HeuristicDrivingPlanner()
 
         assert no_information.plan(observation, Message.unknown()) is DrivingAction.DECELERATE
@@ -259,6 +259,54 @@ def test_oracle_seed_eight_reports_safety_benefit_separately() -> None:
     assert not comparison.oracle_has_meaningful_benefit
 
 
+def test_communication_oracle_records_requests_and_safe_merge() -> None:
+    comparison = run_oracle_experiment(
+        EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
+        seed=8,
+        scenario_request=_request(
+            NeighborIntent.YIELD,
+            NeighborIntent.MAINTAIN,
+            distance=20.0,
+        ),
+        max_steps=5,
+    )
+
+    assert comparison.no_information.request_count == 0
+    assert comparison.oracle.request_count > 0
+    assert comparison.oracle.full_communication_count > 0
+    assert comparison.oracle.transmitted_bits > 0
+    assert comparison.oracle.communication_cost > 0.0
+    assert comparison.oracle.collision_count == 0
+    assert comparison.oracle.safe_lane_change_count == 1
+    assert comparison.oracle.merge_success_count == 1
+    assert comparison.oracle.task_success
+
+
+def test_communication_can_avoid_collision_without_claiming_task_success() -> None:
+    comparison = run_oracle_experiment(
+        EnvironmentConfig(episode_duration_seconds=3.0),
+        seed=22,
+        scenario_request=ScenarioRequest(
+            conflict_type=ConflictType.CLOSING_GAP,
+            conflict_role=ConflictRole.REAR,
+            target_distance=5.0,
+            relative_speed=0.0,
+            background_vehicle_count=0,
+        ),
+        max_steps=3,
+    )
+
+    assert comparison.no_information.steps == 1
+    assert comparison.no_information.collision_count == 1
+    assert comparison.oracle.collision_count == 0
+    assert comparison.oracle.request_count > 0
+    assert comparison.oracle.lane_change_attempt_count == 0
+    assert comparison.oracle.lane_change_completed_count == 0
+    assert comparison.oracle.safe_lane_change_count == 0
+    assert comparison.oracle.merge_success_count == 0
+    assert not comparison.oracle.task_success
+
+
 def test_oracle_counterfactual_intent_sensitivity_with_fixed_visible_state() -> None:
     assignments = (
         (NeighborIntent.YIELD, NeighborIntent.ACCELERATE),
@@ -281,7 +329,7 @@ def test_oracle_counterfactual_intent_sensitivity_with_fixed_visible_state() -> 
             observation, _ = env.reset(seed=8)
             observations.append(observation.copy())
             provider = OracleInformationProvider(env, env.project_config)
-            oracle = OracleSafetyPlanner(provider)
+            oracle = PerfectInformationSafetyPlanner(provider)
             heuristic = HeuristicDrivingPlanner()
             oracle_action = oracle.plan(observation, Message.unknown())
             heuristic_action = heuristic.plan(observation, Message.unknown())

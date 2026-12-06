@@ -51,6 +51,8 @@ class DecisionCoordinator:
         self.planner = planner
         self.reward_calculator = reward_calculator
         self.episode_metrics = EpisodeMetrics()
+        self._lane_change_completed_recorded = False
+        self._safe_lane_change_recorded = False
 
     def step(
         self,
@@ -89,9 +91,19 @@ class DecisionCoordinator:
             info=info,
             communication_cost=request.cost,
         )
+        lane_change_completed = bool(info.get("lane_change_completed", False))
+        new_lane_change_completion = (
+            lane_change_completed and not self._lane_change_completed_recorded
+        )
+        if new_lane_change_completion:
+            self._lane_change_completed_recorded = True
+        safe_lane_change = bool(info["safe_lane_change"])
+        new_safe_lane_change = safe_lane_change and not self._safe_lane_change_recorded
+        if new_safe_lane_change:
+            self._safe_lane_change_recorded = True
         metrics = StepMetrics(
             collision=bool(info["collision"]),
-            safe_lane_change=bool(info["safe_lane_change"]),
+            safe_lane_change=new_safe_lane_change,
             task_success=bool(info.get("task_success", info["safe_lane_change"])),
             ttc_violation=bool(info["ttc_violation"]),
             gap_violation=bool(info["gap_violation"]),
@@ -108,6 +120,8 @@ class DecisionCoordinator:
             deadline_failure=bool(info.get("deadline_failure", False)),
             merge_success=bool(info.get("merge_success", False)),
             unsafe_lane_change=bool(info.get("unsafe_lane_change", False)),
+            lane_change_attempted=driving_action is DrivingAction.CHANGE_LANE,
+            lane_change_completed=new_lane_change_completion,
         )
         public_info = dict(info)
         public_info.update(

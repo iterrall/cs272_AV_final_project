@@ -256,6 +256,13 @@ class DecisionEpisodeTrajectory:
                         else int(request_action is not RequestAction.NO_REQUEST)
                     ),
                     full_communication=bool(self.metadata.get("full_communication", False)),
+                    lane_change_attempted=(
+                        DrivingAction(int(self.driving_actions[index]))
+                        is DrivingAction.CHANGE_LANE
+                    ),
+                    lane_change_completed=bool(
+                        self.safe_lane_change[index] or self.unsafe_lane_change[index]
+                    ),
                 )
             )
         return metrics
