@@ -40,6 +40,49 @@ class OracleComparison:
             or self.oracle.gap_violation_count < self.no_information.gap_violation_count
         )
 
+    @property
+    def oracle_improves_safety_without_harming_task(self) -> bool:
+        """Whether safety violations fall without degrading task outcomes."""
+
+        return bool(
+            self.oracle.collision_count <= self.no_information.collision_count
+            and self.oracle.task_success >= self.no_information.task_success
+            and self.oracle.safe_lane_change_count
+            >= self.no_information.safe_lane_change_count
+            and (
+                self.oracle.ttc_violation_count < self.no_information.ttc_violation_count
+                or self.oracle.gap_violation_count < self.no_information.gap_violation_count
+            )
+        )
+
+    @property
+    def oracle_improves_return(self) -> bool:
+        """Whether hidden information produces a strictly higher return."""
+
+        return self.oracle.net_reward > self.no_information.net_reward
+
+    @property
+    def oracle_has_pareto_benefit(self) -> bool:
+        """Whether the oracle is no worse overall and strictly better somewhere."""
+
+        no_worse = bool(
+            self.oracle.collision_count <= self.no_information.collision_count
+            and self.oracle.task_success >= self.no_information.task_success
+            and self.oracle.safe_lane_change_count
+            >= self.no_information.safe_lane_change_count
+            and self.oracle.net_reward >= self.no_information.net_reward
+        )
+        strict_improvement = bool(
+            self.oracle.collision_count < self.no_information.collision_count
+            or self.oracle.task_success > self.no_information.task_success
+            or self.oracle.safe_lane_change_count
+            > self.no_information.safe_lane_change_count
+            or self.oracle.ttc_violation_count < self.no_information.ttc_violation_count
+            or self.oracle.gap_violation_count < self.no_information.gap_violation_count
+            or self.oracle.net_reward > self.no_information.net_reward
+        )
+        return no_worse and strict_improvement
+
     @staticmethod
     def _rate(metrics: EpisodeMetrics, count: int) -> float:
         return float(count / metrics.steps) if metrics.steps else 0.0
@@ -110,6 +153,9 @@ class OracleComparison:
                 "oracle": oracle_task,
                 "improved": oracle_task and not no_information_task,
             },
+            "safety_without_harming_task": {
+                "improved": self.oracle_improves_safety_without_harming_task,
+            },
             "return": {
                 "no_information": self.no_information.net_reward,
                 "oracle": self.oracle.net_reward,
@@ -118,17 +164,16 @@ class OracleComparison:
                 ),
                 "improved": self.oracle.net_reward > self.no_information.net_reward,
             },
+            "pareto_benefit": {
+                "improved": self.oracle_has_pareto_benefit,
+            },
         }
 
     @property
     def oracle_has_meaningful_benefit(self) -> bool:
-        """Require collision-free task improvement without fewer safe lane changes."""
+        """Retain the legacy name for the explicit Pareto benefit criterion."""
 
-        report = self.oracle_improvement_report
-        return bool(
-            report["collision_free_task_success"]["improved"]
-            and report["safe_lane_changes"]["delta_oracle_minus_no_information"] >= 0
-        )
+        return self.oracle_has_pareto_benefit
 
     @property
     def oracle_improves_task_without_more_collisions(self) -> bool:
@@ -147,6 +192,11 @@ class OracleComparison:
             "no_information": self.no_information.to_mapping(),
             "oracle": self.oracle.to_mapping(),
             "oracle_improves_safety": self.oracle_improves_safety,
+            "oracle_improves_safety_without_harming_task": (
+                self.oracle_improves_safety_without_harming_task
+            ),
+            "oracle_improves_return": self.oracle_improves_return,
+            "oracle_has_pareto_benefit": self.oracle_has_pareto_benefit,
             "oracle_has_meaningful_benefit": self.oracle_has_meaningful_benefit,
             "oracle_improvement_report": self.oracle_improvement_report,
             "oracle_improves_task_without_more_collisions": (

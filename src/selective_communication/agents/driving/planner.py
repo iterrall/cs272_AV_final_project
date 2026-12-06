@@ -141,8 +141,8 @@ class OracleSafetyPlanner:
                 front_intent is NeighborIntent.ACCELERATE
                 and rear_intent is NeighborIntent.YIELD
             ):
-                # Hidden intent does not make an initially unsafe gap safe.
-                # Let the local geometry choose the merge timing in this
+                # hidden intent does not make an initially unsafe gap safe.
+                # local geometry chooses the merge timing in this
                 # favorable case, while retaining the intent as context.
                 return self.local_planner.plan(observation, Message.unknown())
             if front_intent is NeighborIntent.YIELD and not rear_is_aggressive:
@@ -157,7 +157,7 @@ class OracleSafetyPlanner:
             ConflictType.CLOSING_GAP,
             ConflictType.INCOMING_MERGE,
         ) and oracle_message.distance_bin is DistanceBin.NEAR:
-            # Near conflicts remain conservative; medium/far conflicts use
+            # near conflicts remain conservative; medium/far conflicts use
             # the current local geometry to decide when to change lanes.
             return DrivingAction.DECELERATE
         return self.local_planner.plan(observation, Message.unknown())

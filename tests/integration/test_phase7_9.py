@@ -162,7 +162,9 @@ def test_oracle_report_separates_violation_reduction_from_meaningful_benefit() -
     assert report["gap_violations"]["improved"] is True
     assert report["safe_lane_changes"]["improved"] is False
     assert report["collision_free_task_success"]["improved"] is False
+    assert report["safety_without_harming_task"]["improved"] is False
     assert report["return"]["improved"] is False
+    assert report["pareto_benefit"]["improved"] is False
     assert comparison.oracle_improves_safety
     assert not comparison.oracle_has_meaningful_benefit
 

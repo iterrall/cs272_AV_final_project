@@ -11,6 +11,7 @@ from selective_communication.config.schemas import EnvironmentConfig
 from selective_communication.domain.actions import DrivingAction, RequestAction
 from selective_communication.domain.enums import ConflictRole, ConflictType, NeighborIntent
 from selective_communication.domain.messages import Message
+from selective_communication.domain.observations import LocalObservation
 from selective_communication.environment.decision_window import DecisionCoordinator
 from selective_communication.environment.lane_change_env import LaneChangeEnv
 from selective_communication.environment.oracle import OracleInformationProvider
@@ -237,6 +238,87 @@ def test_oracle_hidden_intent_changes_action_when_it_is_decision_relevant() -> N
         assert oracle.plan(observation, Message.unknown()) is DrivingAction.CHANGE_LANE
     finally:
         env.close()
+
+
+def test_oracle_seed_eight_reports_safety_benefit_separately() -> None:
+    comparison = run_oracle_experiment(
+        EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
+        seed=8,
+        scenario_request=_request(
+            NeighborIntent.YIELD,
+            NeighborIntent.MAINTAIN,
+            distance=20.0,
+        ),
+        max_steps=5,
+    )
+
+    assert not comparison.oracle_improves_task_without_more_collisions
+    assert comparison.oracle_improves_safety_without_harming_task
+    assert not comparison.oracle_improves_return
+    assert not comparison.oracle_has_pareto_benefit
+    assert not comparison.oracle_has_meaningful_benefit
+
+
+def test_oracle_counterfactual_intent_sensitivity_with_fixed_visible_state() -> None:
+    assignments = (
+        (NeighborIntent.YIELD, NeighborIntent.ACCELERATE),
+        (NeighborIntent.ACCELERATE, NeighborIntent.YIELD),
+        (NeighborIntent.MAINTAIN, NeighborIntent.MAINTAIN),
+    )
+    observations = []
+    results = []
+    for front_intent, rear_intent in assignments:
+        env = LaneChangeEnv(
+            EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
+            scenario_request=_request(
+                front_intent,
+                rear_intent,
+                distance=20.0,
+            ),
+            debug=True,
+        )
+        try:
+            observation, _ = env.reset(seed=8)
+            observations.append(observation.copy())
+            provider = OracleInformationProvider(env, env.project_config)
+            oracle = OracleSafetyPlanner(provider)
+            heuristic = HeuristicDrivingPlanner()
+            oracle_action = oracle.plan(observation, Message.unknown())
+            heuristic_action = heuristic.plan(observation, Message.unknown())
+            local = LocalObservation.from_array(observation)
+            gap_safe = min(
+                local.target_front_distance,
+                local.target_rear_distance,
+            ) >= env.project_config.safe_gap_threshold
+            action_differs = oracle_action is not heuristic_action
+            print(
+                "counterfactual",
+                {
+                    "front_intent": front_intent.value,
+                    "rear_intent": rear_intent.value,
+                    "oracle_action": oracle_action.name,
+                    "heuristic_action": heuristic_action.name,
+                    "action_differs": action_differs,
+                    "gap_safe": gap_safe,
+                    "front_distance": local.target_front_distance,
+                    "rear_distance": local.target_rear_distance,
+                },
+            )
+            results.append((oracle_action, heuristic_action, gap_safe))
+            hidden = provider.hidden_state()
+            assert hidden.front_intent is front_intent
+            assert hidden.rear_intent is rear_intent
+        finally:
+            env.close()
+
+    np.testing.assert_array_equal(observations[0], observations[1])
+    np.testing.assert_array_equal(observations[0], observations[2])
+    assert all(oracle_action is DrivingAction.DECELERATE for oracle_action, _, _ in results)
+    assert all(heuristic_action is DrivingAction.DECELERATE for _, heuristic_action, _ in results)
+    assert not any(
+        oracle_action is not heuristic_action
+        for oracle_action, heuristic_action, _ in results
+    )
 
 
 def test_correct_intent_query_can_complete_a_safe_merge() -> None:
