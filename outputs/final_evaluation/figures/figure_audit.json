@@ -1,0 +1,56 @@
+{
+  "episode_rows": 9000,
+  "matched_scenarios_per_method_cost": 300,
+  "costs": [
+    0.0,
+    0.01,
+    0.05,
+    0.1,
+    0.25
+  ],
+  "cost_behavior_invariant": true,
+  "paired_success": [
+    {
+      "method": "planning_value",
+      "wins": 8,
+      "losses": 1,
+      "ties": 291,
+      "mean_delta_pp": 2.3333333333333335,
+      "seed_delta_pp": {
+        "100": 6.666666666666667,
+        "101": 1.6666666666666667,
+        "102": 0.0,
+        "103": 1.6666666666666667,
+        "104": 1.6666666666666667
+      }
+    },
+    {
+      "method": "rl_request_policy",
+      "wins": 7,
+      "losses": 0,
+      "ties": 293,
+      "mean_delta_pp": 2.3333333333333335,
+      "seed_delta_pp": {
+        "100": 3.3333333333333335,
+        "101": 0.0,
+        "102": 3.3333333333333335,
+        "103": 3.3333333333333335,
+        "104": 1.6666666666666667
+      }
+    }
+  ],
+  "world_model": {
+    "episodes": 7,
+    "actual_mean": 3.817315544400896,
+    "imagined_mean": 0.4071111168180193,
+    "mae": 3.879685640335083
+  },
+  "ppo_training": {
+    "manifest": "/mnt/data/figure_inputs/final_evaluation/metadata/training_manifest.json",
+    "updates": 10,
+    "device": "cpu",
+    "episodes_per_update": 8
+  },
+  "matplotlib": "3.10.8",
+  "numpy": "2.3.5"
+}
