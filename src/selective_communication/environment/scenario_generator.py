@@ -1,6 +1,7 @@
 """Seedable controlled scenario generation."""
 
 from dataclasses import dataclass
+from math import ceil
 
 import numpy as np
 
@@ -194,6 +195,25 @@ class ScenarioGenerator:
             raise ValueError("merge_deadline_steps must be positive")
         if window_start < 0 or window_end < window_start or window_end > deadline:
             raise ValueError("merge window must lie within the merge deadline")
+        required_lane_change_steps = max(
+            1,
+            ceil(
+                self.config.lane_change_duration_seconds
+                * self.config.policy_frequency
+            ),
+        )
+        if deadline < window_start + required_lane_change_steps:
+            raise ValueError(
+                "merge_deadline_steps must leave enough policy steps for a "
+                "lane change after the merge window opens"
+            )
+        if int(
+            self.config.time_critical_episode_duration_seconds
+            * self.config.policy_frequency
+        ) < deadline:
+            raise ValueError(
+                "time_critical_episode_duration_seconds must reach the merge deadline"
+            )
 
         target_lane = self.config.target_lane_index
         actors = [

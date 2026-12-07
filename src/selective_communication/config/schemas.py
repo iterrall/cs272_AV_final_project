@@ -1,6 +1,7 @@
 """Validated configuration objects."""
 
 from dataclasses import asdict, dataclass
+from math import ceil
 from typing import Any
 
 from selective_communication.domain.enums import ConflictType
@@ -80,6 +81,21 @@ class EnvironmentConfig:
             raise ValueError("vehicle_length and lane_width must be positive")
         if self.lane_change_duration_seconds <= 0:
             raise ValueError("lane_change_duration_seconds must be positive")
+        required_lane_change_steps = max(
+            1,
+            ceil(self.lane_change_duration_seconds * self.policy_frequency),
+        )
+        if self.merge_deadline_steps < self.merge_window_start + required_lane_change_steps:
+            raise ValueError(
+                "merge_deadline_steps must leave enough policy steps for a "
+                "lane change after the merge window opens"
+            )
+        if int(
+            self.time_critical_episode_duration_seconds * self.policy_frequency
+        ) < self.merge_deadline_steps:
+            raise ValueError(
+                "time_critical_episode_duration_seconds must reach the merge deadline"
+            )
         if self.safe_gap_threshold <= 0 or self.ttc_threshold_seconds <= 0:
             raise ValueError("safety thresholds must be positive")
         if self.closing_gap_min_relative_speed < 0:

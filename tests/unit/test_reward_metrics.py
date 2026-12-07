@@ -103,3 +103,77 @@ def test_collision_after_lane_change_invalidates_episode_task_success() -> None:
     assert metrics.collision_count == 1
     assert metrics.safe_lane_change_count == 2
     assert not metrics.task_success
+
+
+def test_deadline_failure_invalidates_task_success_without_collision() -> None:
+    message = Message.no_conflict(DistanceBin.FAR, GapTrend.STABLE)
+    step = StepMetrics(
+        collision=False,
+        safe_lane_change=False,
+        task_success=False,
+        ttc_violation=False,
+        gap_violation=False,
+        minimum_gap=20.0,
+        minimum_ttc=float("inf"),
+        request_action=RequestAction.NO_REQUEST,
+        message=message,
+        transmitted_bits=0,
+        driving_reward=-3.0,
+        communication_cost=0.0,
+        net_reward=-3.0,
+        deadline_failure=True,
+    )
+
+    metrics = EpisodeMetrics()
+    metrics.add(step)
+
+    assert metrics.deadline_failure_count == 1
+    assert metrics.collision_count == 0
+    assert metrics.merge_success_count == 0
+    assert not metrics.task_success
+
+
+def test_collision_does_not_also_count_as_deadline_failure() -> None:
+    message = Message.no_conflict(DistanceBin.FAR, GapTrend.STABLE)
+    step = StepMetrics(
+        collision=True,
+        safe_lane_change=False,
+        task_success=False,
+        ttc_violation=False,
+        gap_violation=True,
+        minimum_gap=0.0,
+        minimum_ttc=0.0,
+        request_action=RequestAction.NO_REQUEST,
+        message=message,
+        transmitted_bits=0,
+        driving_reward=-2.0,
+        communication_cost=0.0,
+        net_reward=-2.0,
+        deadline_failure=True,
+    )
+
+    metrics = EpisodeMetrics()
+    metrics.add(step)
+
+    assert metrics.collision_count == 1
+    assert metrics.deadline_failure_count == 0
+    assert not metrics.task_success
+
+
+def test_reward_does_not_double_charge_collision_and_deadline_failure() -> None:
+    config = EnvironmentConfig()
+    breakdown = RewardCalculator(config).calculate(
+        progress_reward=0.0,
+        info={
+            "collision": True,
+            "deadline_failure": True,
+            "merge_success": False,
+            "safe_lane_change": False,
+            "ttc_violation": False,
+            "gap_violation": False,
+        },
+        communication_cost=0.0,
+    )
+
+    assert breakdown.collision_penalty == config.collision_penalty
+    assert breakdown.deadline_failure_penalty == 0.0

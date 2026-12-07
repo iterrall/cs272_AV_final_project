@@ -71,6 +71,36 @@ def test_generator_rejects_unknown_background_density() -> None:
         generator.generate(ScenarioRequest(background_vehicle_count=1), seed=3)
 
 
+def test_config_rejects_deadline_without_lane_change_time() -> None:
+    with pytest.raises(ValueError, match="enough policy steps"):
+        EnvironmentConfig(
+            merge_deadline_steps=1,
+            merge_window_start=0,
+            merge_window_end=1,
+        )
+
+
+def test_config_rejects_episode_horizon_before_merge_deadline() -> None:
+    with pytest.raises(ValueError, match="reach the merge deadline"):
+        EnvironmentConfig(time_critical_episode_duration_seconds=4.0)
+
+
+def test_request_rejects_deadline_without_lane_change_time() -> None:
+    generator = ScenarioGenerator(EnvironmentConfig())
+
+    with pytest.raises(ValueError, match="enough policy steps"):
+        generator.generate(
+            ScenarioRequest(
+                conflict_type=ConflictType.TIME_CRITICAL_MERGE,
+                conflict_role=ConflictRole.FRONT,
+                merge_deadline_steps=1,
+                merge_window_start_step=0,
+                merge_window_end_step=1,
+            ),
+            seed=4,
+        )
+
+
 @pytest.mark.parametrize(
     ("density", "expected_count"),
     [

@@ -63,6 +63,10 @@ def _trace(seed: int, policy, label: str) -> tuple[dict, list[dict]]:
                 "deadline": layout.merge_deadline_steps,
                 "lane_change_attempted": result.metrics.lane_change_attempted,
                 "lane_change_completed": result.metrics.lane_change_completed,
+                "deadline_failure": result.metrics.deadline_failure,
+                "merge_success": result.metrics.merge_success,
+                "task_success": result.metrics.task_success,
+                "termination_reason": info.get("termination_reason"),
                 "terminated": result.terminated,
             }
             print(f"{label} seed={seed} {row}")
@@ -99,6 +103,12 @@ def test_front_merge_trace_for_seeds_22_and_23_has_no_selective_collision() -> N
         assert selective_result["metrics"]["collision_count"] == 0
         assert any(row["communication_action"] != "NO_REQUEST" for row in selective_rows)
         assert all(row["collision"] is False for row in no_rows + selective_rows)
+        assert no_rows[-1]["termination_reason"] == "deadline_failure"
+        assert selective_rows[-1]["termination_reason"] == "deadline_failure"
+        assert no_rows[-1]["deadline_failure"] is True
+        assert selective_rows[-1]["deadline_failure"] is True
+        assert no_rows[-1]["task_success"] is False
+        assert selective_rows[-1]["task_success"] is False
 
 
 def test_seed_changes_hidden_intents_but_not_controlled_initial_geometry() -> None:

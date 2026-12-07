@@ -125,7 +125,11 @@ class EpisodeMetrics:
         self.safe_lane_change_count += int(metrics.safe_lane_change)
         self.ttc_violation_count += int(metrics.ttc_violation)
         self.gap_violation_count += int(metrics.gap_violation)
-        self.deadline_failure_count += int(metrics.deadline_failure)
+        # Collision and deadline failure are mutually exclusive terminal
+        # outcomes. Keep episode accounting stable if a legacy environment
+        # reports both flags on one step.
+        deadline_failure = metrics.deadline_failure and not metrics.collision
+        self.deadline_failure_count += int(deadline_failure)
         self.unsafe_lane_change_count += int(metrics.unsafe_lane_change)
         self.merge_success_count += int(metrics.merge_success)
         self.lane_change_attempt_count += int(metrics.lane_change_attempted)
@@ -134,8 +138,10 @@ class EpisodeMetrics:
         # task success is an episode-level outcome. a later collision invalidates
         # an earlier completion, and a lane change without task completion is
         # not sufficient for time-critical merge success.
-        self.task_success = (self.task_success or metrics.task_success) and (
-            self.collision_count == 0
+        self.task_success = (
+            (self.task_success or metrics.task_success)
+            and self.collision_count == 0
+            and self.deadline_failure_count == 0
         )
         requested_slots = metrics.requested_slots
         if requested_slots == 0 and metrics.request_action is not RequestAction.NO_REQUEST:
@@ -161,8 +167,10 @@ class EpisodeMetrics:
         self.merge_success_count += other.merge_success_count
         self.lane_change_attempt_count += other.lane_change_attempt_count
         self.lane_change_completed_count += other.lane_change_completed_count
-        self.task_success = (self.task_success or other.task_success) and (
-            self.collision_count == 0
+        self.task_success = (
+            (self.task_success or other.task_success)
+            and self.collision_count == 0
+            and self.deadline_failure_count == 0
         )
         self.request_count += other.request_count
         self.full_communication_count += other.full_communication_count

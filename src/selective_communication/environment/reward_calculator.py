@@ -29,6 +29,9 @@ class RewardCalculator:
         merge_success = bool(info.get("merge_success", False))
         safe_lane_change = bool(info.get("safe_lane_change", False))
         collision = bool(info.get("collision", False))
+        # Collision is the terminal safety outcome. Do not additionally charge
+        # a deadline penalty if a legacy or malformed caller reports both.
+        deadline_failure = bool(info.get("deadline_failure", False)) and not collision
         return RewardBreakdown(
             progress_reward=float(progress_reward),
             lane_change_success_reward=(
@@ -54,7 +57,7 @@ class RewardCalculator:
             communication_cost=float(communication_cost),
             deadline_failure_penalty=(
                 self.config.deadline_failure_penalty
-                if bool(info.get("deadline_failure", False))
+                if deadline_failure
                 else 0.0
             ),
             unsafe_lane_change_penalty=(

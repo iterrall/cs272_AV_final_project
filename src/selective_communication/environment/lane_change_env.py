@@ -313,10 +313,12 @@ class LaneChangeEnv(AbstractEnv):
                 self._last_safety_status.safe_lane_change and in_merge_window
             )
             deadline = self.current_layout.merge_deadline_steps
+            collision = bool(self.vehicle and self.vehicle.crashed)
             self._deadline_failed = bool(
                 deadline is not None
                 and self._elapsed_steps >= deadline
                 and not self._merge_success
+                and not collision
             )
         terminated = bool(self._is_terminated())
         truncated = bool(self._is_truncated())
@@ -356,6 +358,17 @@ class LaneChangeEnv(AbstractEnv):
             )
         )
 
+    def _termination_reason(self) -> str | None:
+        """Return the mutually exclusive reason for a terminal episode."""
+
+        if self.vehicle is not None and self.vehicle.crashed:
+            return "collision"
+        if self._merge_success:
+            return "merge_success"
+        if self._deadline_failed:
+            return "deadline_failure"
+        return None
+
     def _is_truncated(self) -> bool:
         """Truncate after the configured episode duration."""
 
@@ -384,6 +397,7 @@ class LaneChangeEnv(AbstractEnv):
             "ttc_violation": safety.ttc_violation,
             "lane_change_completed": safety.lane_change_completed,
             "safe_lane_change": safety.safe_lane_change,
+            "termination_reason": self._termination_reason(),
         }
         if self._is_time_critical_merge():
             info.update(
