@@ -29,6 +29,46 @@ The six-bit world-model checkpoint accepts **one** message at a time. Full commu
 
 The decision order is: observe local traffic → choose whether and whom to query → receive a reply or an unknown token → choose a driving action → advance the simulator → record reward and safety metrics. Hidden scenario labels are retained for analysis only. An oracle with privileged information is available as a diagnostic baseline, not as an input to the evaluated learned agents.
 
+
+### Repository structure
+
+```text
+cs272_AV_final_project/
+├── configs/                         # Scenario and evaluation settings
+├── src/selective_communication/
+│   ├── agents/                       # Driving planners and request policies
+│   ├── cli/                          # Command-line entry points
+│   ├── config/                       # Configuration loading and run metadata
+│   ├── data/                         # Dataset utilities
+│   ├── domain/                       # Actions, messages, and state types
+│   ├── environment/                  # Scenarios, communication, safety, rewards
+│   ├── evaluation/                   # Baselines and evaluation experiments
+│   └── world_model/                  # Learned dynamics model
+├── tests/
+│   ├── unit/                         # Component tests
+│   └── integration/                  # End-to-end behavior and evaluation tests
+├── scripts/
+│   └── analyze_final_evaluation.py   # Generate evaluation summaries
+├── checkpoints/phase12/             # Saved world-model checkpoint and manifest
+├── outputs/
+│   ├── phase13/                      # Saved request-policy checkpoint
+│   └── final_evaluation/
+│       ├── episodes.csv              # Raw episode-level results
+│       ├── per_seed.csv              # Per-seed records
+│       ├── aggregates.csv            # Results by method and communication cost
+│       ├── condition_aggregates.csv  # Results by scenario condition
+│       ├── figures/                  # Paper figures and their source tables
+│       ├── report/                   # Additional plots and summary tables
+│       └── metadata/                 # Config, versions, commit, and hashes
+├── docs/EVALUATION.md                # Evaluation instructions
+├── notebooks/                        # Development and validation notebooks
+├── pyproject.toml                     # Package and tool configuration
+├── uv.lock                            # Locked dependencies
+└── README.md                          # Project overview and reproduction guide
+```
+
+The tree highlights the files needed to understand and reproduce the final experiment; generated caches and intermediate runs are omitted.
+
 ## Reproduce the archived evaluation
 
 Run from the repository root with Python 3.11 or newer and [`uv`](https://docs.astral.sh/uv/):
@@ -160,4 +200,5 @@ The `uv.lock` and package list in `metadata/` document the archived dependency s
 
 ## Submission materials
 
-The course submission includes this repository and its meaningful commit history, a strictly two-page IEEE-format LaTeX report with a repository citation, an appendix if extra results are needed, presentation slides exported to PDF, and an in-class presentation. Keep the report's numerical claims tied to the archived raw rows and figure audit. To make a fresh clone reproducible, provide the trained checkpoints, original training dataset, exact historical training commands if available, and the final result archive alongside the source repository; the result archive by itself does not include the model binaries.
+The course submission includes this repository and its commit history, a report, 
+an appendix if extra results are needed, and presentation slides. 
