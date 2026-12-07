@@ -30,10 +30,11 @@ class EnvironmentConfig:
     closing_gap_min_relative_speed: float = 1.0
     maximum_behavior_acceleration: float = 3.0
     communication_cost: float = 0.05
+    progress_reward_scale: float = 0.1
     lane_change_success_reward: float = 1.0
-    collision_penalty: float = 2.0
-    ttc_violation_penalty: float = 0.25
-    gap_violation_penalty: float = 0.1
+    collision_penalty: float = 20.0
+    ttc_violation_penalty: float = 0.5
+    gap_violation_penalty: float = 0.2
     conflict_types: tuple[ConflictType, ...] = (
         ConflictType.CLOSING_GAP,
         ConflictType.INCOMING_MERGE,
@@ -42,9 +43,9 @@ class EnvironmentConfig:
     merge_deadline_steps: int = 5
     merge_window_start: int = 0
     merge_window_end: int = 5
-    successful_merge_reward: float = 3.0
-    deadline_failure_penalty: float = 3.0
-    unsafe_lane_change_penalty: float = 5.0
+    successful_merge_reward: float = 10.0
+    deadline_failure_penalty: float = 8.0
+    unsafe_lane_change_penalty: float = 12.0
 
     def __post_init__(self) -> None:
         if self.lanes_count != 2:
@@ -105,7 +106,8 @@ class EnvironmentConfig:
         if self.communication_cost < 0:
             raise ValueError("communication_cost must be non-negative")
         if (
-            self.lane_change_success_reward < 0
+            self.progress_reward_scale < 0
+            or self.lane_change_success_reward < 0
             or self.collision_penalty < 0
             or self.ttc_violation_penalty < 0
             or self.gap_violation_penalty < 0

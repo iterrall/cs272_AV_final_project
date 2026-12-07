@@ -97,6 +97,9 @@ def collect_decision_episode(
     deadline_failure: list[bool] = []
     merge_success: list[bool] = []
     unsafe_lane_change: list[bool] = []
+    lane_change_completed: list[bool] = []
+    safe_lane_change_event: list[bool] = []
+    unsafe_lane_change_event: list[bool] = []
     full_communication = False
     steps = 0
 
@@ -129,6 +132,9 @@ def collect_decision_episode(
         deadline_failure.append(bool(result.metrics.deadline_failure))
         merge_success.append(bool(result.metrics.merge_success))
         unsafe_lane_change.append(bool(result.metrics.unsafe_lane_change))
+        lane_change_completed.append(bool(result.metrics.lane_change_completed))
+        safe_lane_change_event.append(bool(result.metrics.safe_lane_change_event))
+        unsafe_lane_change_event.append(bool(result.metrics.unsafe_lane_change_event))
         full_communication = full_communication or result.request.full_communication
         observations.append(np.asarray(result.next_observation, dtype=np.float32).copy())
         observation = result.next_observation
@@ -168,6 +174,9 @@ def collect_decision_episode(
         deadline_failure=np.asarray(deadline_failure, dtype=bool),
         merge_success=np.asarray(merge_success, dtype=bool),
         unsafe_lane_change=np.asarray(unsafe_lane_change, dtype=bool),
+        lane_change_completed=np.asarray(lane_change_completed, dtype=bool),
+        safe_lane_change_event=np.asarray(safe_lane_change_event, dtype=bool),
+        unsafe_lane_change_event=np.asarray(unsafe_lane_change_event, dtype=bool),
         metadata=metadata,
     )
 

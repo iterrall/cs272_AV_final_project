@@ -33,7 +33,7 @@ class RewardCalculator:
         # a deadline penalty if a legacy or malformed caller reports both.
         deadline_failure = bool(info.get("deadline_failure", False)) and not collision
         return RewardBreakdown(
-            progress_reward=float(progress_reward),
+            progress_reward=float(progress_reward) * self.config.progress_reward_scale,
             lane_change_success_reward=(
                 (
                     self.config.successful_merge_reward
@@ -62,7 +62,7 @@ class RewardCalculator:
             ),
             unsafe_lane_change_penalty=(
                 self.config.unsafe_lane_change_penalty
-                if bool(info.get("unsafe_lane_change", False)) and not collision
+                if bool(info.get("unsafe_lane_change_event", False))
                 else 0.0
             ),
         )

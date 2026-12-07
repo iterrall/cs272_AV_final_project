@@ -97,6 +97,11 @@ class LaneChangeEnv(AbstractEnv):
         self._last_safety_status: SafetyStatus | None = None
         self._merge_success = False
         self._deadline_failed = False
+        self._unsafe_lane_change_active = False
+        self._unsafe_lane_change_event = False
+        self._lane_change_completion_recorded = False
+        self._lane_change_completion_event = False
+        self._safe_lane_change_event = False
 
         highway_config = self.default_config()
         highway_config.update(
@@ -186,6 +191,11 @@ class LaneChangeEnv(AbstractEnv):
         self._last_safety_status = None
         self._merge_success = False
         self._deadline_failed = False
+        self._unsafe_lane_change_active = False
+        self._unsafe_lane_change_event = False
+        self._lane_change_completion_recorded = False
+        self._lane_change_completion_event = False
+        self._safe_lane_change_event = False
         episode_seed = self.np_random.integers(0, 2**32 - 1, dtype=np.uint32).item()
         self._episode_seed = int(episode_seed)
         self.current_layout = self.scenario_generator.generate(
@@ -301,6 +311,16 @@ class LaneChangeEnv(AbstractEnv):
         observation = self.observation_type.observe()
         reward = float(self._reward(project_action))
         self._last_safety_status = self._evaluate_safety()
+        self._lane_change_completion_event = bool(
+            self._last_safety_status.lane_change_completed
+            and not self._lane_change_completion_recorded
+        )
+        safe_completion_event = bool(
+            self._lane_change_completion_event
+            and self._last_safety_status.safe_lane_change
+        )
+        if self._lane_change_completion_event:
+            self._lane_change_completion_recorded = True
         if self._is_time_critical_merge():
             window_start = self.current_layout.merge_window_start_step
             window_end = self.current_layout.merge_window_end_step
@@ -310,7 +330,7 @@ class LaneChangeEnv(AbstractEnv):
                 and window_start <= self._elapsed_steps <= window_end
             )
             self._merge_success = bool(
-                self._last_safety_status.safe_lane_change and in_merge_window
+                safe_completion_event and in_merge_window
             )
             deadline = self.current_layout.merge_deadline_steps
             collision = bool(self.vehicle and self.vehicle.crashed)
@@ -320,6 +340,17 @@ class LaneChangeEnv(AbstractEnv):
                 and not self._merge_success
                 and not collision
             )
+        unsafe_lane_change = bool(
+            self._lane_change_attempted
+            and self._last_safety_status.lane_change_completed
+            and not self._last_safety_status.safe_lane_change
+            and not self._merge_success
+        )
+        self._safe_lane_change_event = safe_completion_event
+        self._unsafe_lane_change_event = (
+            unsafe_lane_change and not self._unsafe_lane_change_active
+        )
+        self._unsafe_lane_change_active = unsafe_lane_change
         terminated = bool(self._is_terminated())
         truncated = bool(self._is_truncated())
         info = self._info(observation, project_action)
@@ -396,7 +427,9 @@ class LaneChangeEnv(AbstractEnv):
             "gap_violation": safety.gap_violation,
             "ttc_violation": safety.ttc_violation,
             "lane_change_completed": safety.lane_change_completed,
+            "lane_change_completed_event": self._lane_change_completion_event,
             "safe_lane_change": safety.safe_lane_change,
+            "safe_lane_change_event": self._safe_lane_change_event,
             "termination_reason": self._termination_reason(),
         }
         if self._is_time_critical_merge():
@@ -405,11 +438,8 @@ class LaneChangeEnv(AbstractEnv):
                     "deadline_failure": self._deadline_failed,
                     "merge_success": self._merge_success,
                     "task_success": self._merge_success,
-                    "unsafe_lane_change": bool(
-                        self._lane_change_attempted
-                        and safety.lane_change_completed
-                        and not self._merge_success
-                    ),
+                    "unsafe_lane_change": self._unsafe_lane_change_active,
+                    "unsafe_lane_change_event": self._unsafe_lane_change_event,
                 }
             )
         return info

@@ -95,19 +95,30 @@ class DecisionCoordinator:
             driving_action
         )
         lane_change_completed = bool(info.get("lane_change_completed", False))
-        new_lane_change_completion = (
-            lane_change_completed and not self._lane_change_completed_recorded
+        new_lane_change_completion = bool(
+            info.get(
+                "lane_change_completed_event",
+                lane_change_completed and not self._lane_change_completed_recorded,
+            )
         )
         if new_lane_change_completion:
             self._lane_change_completed_recorded = True
-        safe_lane_change = bool(info["safe_lane_change"])
-        new_safe_lane_change = safe_lane_change and not self._safe_lane_change_recorded
-        if new_safe_lane_change:
-            self._safe_lane_change_recorded = True
-        unsafe_lane_change = bool(info.get("unsafe_lane_change", False))
-        new_unsafe_lane_change = unsafe_lane_change and not self._unsafe_lane_change_recorded
+        new_unsafe_lane_change = bool(
+            info.get(
+                "unsafe_lane_change_event",
+                bool(info.get("unsafe_lane_change", False))
+                and not self._unsafe_lane_change_recorded,
+            )
+        )
         if new_unsafe_lane_change:
             self._unsafe_lane_change_recorded = True
+        new_safe_lane_change = bool(
+            info.get(
+                "safe_lane_change_event",
+                new_lane_change_completion and bool(info["safe_lane_change"]),
+            )
+            and not new_unsafe_lane_change
+        )
 
         # The environment reports whether the current state is safe/unsafe.
         # Reward bonuses and penalties are events, so pass one-time flags to
@@ -116,6 +127,7 @@ class DecisionCoordinator:
         reward_info = dict(info)
         reward_info["safe_lane_change"] = new_safe_lane_change
         reward_info["unsafe_lane_change"] = new_unsafe_lane_change
+        reward_info["unsafe_lane_change_event"] = new_unsafe_lane_change
         breakdown = self.reward_calculator.calculate(
             progress_reward=physical_reward,
             info=reward_info,
@@ -124,7 +136,7 @@ class DecisionCoordinator:
         metrics = StepMetrics(
             collision=bool(info["collision"]),
             safe_lane_change=new_safe_lane_change,
-            task_success=bool(info.get("task_success", info["safe_lane_change"])),
+            task_success=bool(info.get("task_success", new_safe_lane_change)),
             ttc_violation=bool(info["ttc_violation"]),
             gap_violation=bool(info["gap_violation"]),
             minimum_gap=float(info["minimum_gap"]),
@@ -140,6 +152,8 @@ class DecisionCoordinator:
             deadline_failure=bool(info.get("deadline_failure", False)),
             merge_success=bool(info.get("merge_success", False)),
             unsafe_lane_change=new_unsafe_lane_change,
+            safe_lane_change_event=new_safe_lane_change,
+            unsafe_lane_change_event=new_unsafe_lane_change,
             lane_change_attempted=driving_action is DrivingAction.CHANGE_LANE,
             lane_change_completed=new_lane_change_completion,
         )

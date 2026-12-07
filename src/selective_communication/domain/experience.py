@@ -24,6 +24,16 @@ def _bool_array(values: np.ndarray | None, steps: int) -> np.ndarray:
     return array
 
 
+def _event_array(values: np.ndarray, steps: int) -> np.ndarray:
+    """Convert a legacy persistent state series into rising-edge events."""
+
+    state = _bool_array(values, steps)
+    if steps == 0:
+        return state
+    previous = np.concatenate((np.asarray([False]), state[:-1]))
+    return state & ~previous
+
+
 def _float_array(
     values: np.ndarray | None,
     steps: int,
@@ -61,6 +71,9 @@ class DecisionTransition:
     deadline_failure: bool = False
     merge_success: bool = False
     unsafe_lane_change: bool = False
+    lane_change_completed: bool = False
+    safe_lane_change_event: bool = False
+    unsafe_lane_change_event: bool = False
 
     @property
     def net_reward(self) -> float:
@@ -96,6 +109,9 @@ class DecisionEpisodeTrajectory:
     deadline_failure: np.ndarray | None = None
     merge_success: np.ndarray | None = None
     unsafe_lane_change: np.ndarray | None = None
+    lane_change_completed: np.ndarray | None = None
+    safe_lane_change_event: np.ndarray | None = None
+    unsafe_lane_change_event: np.ndarray | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -175,6 +191,27 @@ class DecisionEpisodeTrajectory:
         self.deadline_failure = _bool_array(self.deadline_failure, steps)
         self.merge_success = _bool_array(self.merge_success, steps)
         self.unsafe_lane_change = _bool_array(self.unsafe_lane_change, steps)
+        self.lane_change_completed = _bool_array(
+            self.lane_change_completed
+            if self.lane_change_completed is not None
+            else _event_array(
+                self.safe_lane_change | self.unsafe_lane_change,
+                steps,
+            ),
+            steps,
+        )
+        self.safe_lane_change_event = _bool_array(
+            self.safe_lane_change_event
+            if self.safe_lane_change_event is not None
+            else _event_array(self.safe_lane_change, steps),
+            steps,
+        )
+        self.unsafe_lane_change_event = _bool_array(
+            self.unsafe_lane_change_event
+            if self.unsafe_lane_change_event is not None
+            else _event_array(self.unsafe_lane_change, steps),
+            steps,
+        )
         self.minimum_gap = _float_array(self.minimum_gap, steps, float("inf"))
         self.minimum_ttc = _float_array(self.minimum_ttc, steps, float("inf"))
 
@@ -221,6 +258,9 @@ class DecisionEpisodeTrajectory:
                 deadline_failure=bool(self.deadline_failure[index]),
                 merge_success=bool(self.merge_success[index]),
                 unsafe_lane_change=bool(self.unsafe_lane_change[index]),
+                lane_change_completed=bool(self.lane_change_completed[index]),
+                safe_lane_change_event=bool(self.safe_lane_change_event[index]),
+                unsafe_lane_change_event=bool(self.unsafe_lane_change_event[index]),
             )
             for index in range(self.num_steps)
         )
@@ -242,6 +282,9 @@ class DecisionEpisodeTrajectory:
                     deadline_failure=bool(self.deadline_failure[index]),
                     merge_success=bool(self.merge_success[index]),
                     unsafe_lane_change=bool(self.unsafe_lane_change[index]),
+                    lane_change_completed=bool(self.lane_change_completed[index]),
+                    safe_lane_change_event=bool(self.safe_lane_change_event[index]),
+                    unsafe_lane_change_event=bool(self.unsafe_lane_change_event[index]),
                     minimum_gap=float(self.minimum_gap[index]),
                     minimum_ttc=float(self.minimum_ttc[index]),
                     request_action=request_action,
@@ -259,9 +302,6 @@ class DecisionEpisodeTrajectory:
                     lane_change_attempted=(
                         DrivingAction(int(self.driving_actions[index]))
                         is DrivingAction.CHANGE_LANE
-                    ),
-                    lane_change_completed=bool(
-                        self.safe_lane_change[index] or self.unsafe_lane_change[index]
                     ),
                 )
             )
@@ -293,6 +333,9 @@ class DecisionEpisodeTrajectory:
             deadline_failure=self.deadline_failure,
             merge_success=self.merge_success,
             unsafe_lane_change=self.unsafe_lane_change,
+            lane_change_completed=self.lane_change_completed,
+            safe_lane_change_event=self.safe_lane_change_event,
+            unsafe_lane_change_event=self.unsafe_lane_change_event,
             minimum_gap=self.minimum_gap,
             minimum_ttc=self.minimum_ttc,
             terminated=self.terminated,
@@ -337,6 +380,21 @@ class DecisionEpisodeTrajectory:
                 unsafe_lane_change=(
                     data["unsafe_lane_change"]
                     if "unsafe_lane_change" in data.files
+                    else None
+                ),
+                lane_change_completed=(
+                    data["lane_change_completed"]
+                    if "lane_change_completed" in data.files
+                    else None
+                ),
+                safe_lane_change_event=(
+                    data["safe_lane_change_event"]
+                    if "safe_lane_change_event" in data.files
+                    else None
+                ),
+                unsafe_lane_change_event=(
+                    data["unsafe_lane_change_event"]
+                    if "unsafe_lane_change_event" in data.files
                     else None
                 ),
                 minimum_gap=data["minimum_gap"],

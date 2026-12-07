@@ -67,6 +67,8 @@ class StepMetrics:
     unsafe_lane_change: bool = False
     lane_change_attempted: bool = False
     lane_change_completed: bool = False
+    safe_lane_change_event: bool | None = None
+    unsafe_lane_change_event: bool | None = None
 
     def to_mapping(self) -> dict[str, Any]:
         """Return JSON-compatible metrics for logs and manifests."""
@@ -92,6 +94,8 @@ class StepMetrics:
             "unsafe_lane_change": self.unsafe_lane_change,
             "lane_change_attempted": self.lane_change_attempted,
             "lane_change_completed": self.lane_change_completed,
+            "safe_lane_change_event": self.safe_lane_change_event,
+            "unsafe_lane_change_event": self.unsafe_lane_change_event,
         }
 
 
@@ -122,7 +126,17 @@ class EpisodeMetrics:
 
         self.steps += 1
         self.collision_count += int(metrics.collision)
-        self.safe_lane_change_count += int(metrics.safe_lane_change)
+        safe_event = (
+            metrics.safe_lane_change
+            if metrics.safe_lane_change_event is None
+            else metrics.safe_lane_change_event
+        )
+        unsafe_event = (
+            metrics.unsafe_lane_change
+            if metrics.unsafe_lane_change_event is None
+            else metrics.unsafe_lane_change_event
+        )
+        self.safe_lane_change_count += int(safe_event and not unsafe_event)
         self.ttc_violation_count += int(metrics.ttc_violation)
         self.gap_violation_count += int(metrics.gap_violation)
         # Collision and deadline failure are mutually exclusive terminal
@@ -130,7 +144,7 @@ class EpisodeMetrics:
         # reports both flags on one step.
         deadline_failure = metrics.deadline_failure and not metrics.collision
         self.deadline_failure_count += int(deadline_failure)
-        self.unsafe_lane_change_count += int(metrics.unsafe_lane_change)
+        self.unsafe_lane_change_count += int(unsafe_event)
         self.merge_success_count += int(metrics.merge_success)
         self.lane_change_attempt_count += int(metrics.lane_change_attempted)
         self.lane_change_completed_count += int(metrics.lane_change_completed)

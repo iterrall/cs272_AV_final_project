@@ -208,5 +208,5 @@ def test_oracle_closing_gap_trace_uses_local_gap_after_initial_risk() -> None:
 
     assert DrivingAction.CHANGE_LANE in actions["heuristic"]
     assert DrivingAction.CHANGE_LANE in actions["oracle"]
-    assert outcomes["heuristic"].safe_lane_change_count > 0
-    assert outcomes["oracle"].safe_lane_change_count > 0
+    assert outcomes["heuristic"].safe_lane_change_count == 0
+    assert outcomes["oracle"].safe_lane_change_count == 0

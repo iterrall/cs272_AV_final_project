@@ -21,6 +21,16 @@ from selective_communication.environment.scenario_generator import ScenarioReque
 from selective_communication.evaluation.oracle_experiment import run_oracle_experiment
 
 
+class _AlwaysChangePlanner:
+    def plan(self, observation, message):
+        del observation, message
+        return DrivingAction.CHANGE_LANE
+
+    def plan_full(self, observation, responses):
+        del observation, responses
+        return DrivingAction.CHANGE_LANE
+
+
 def _request(
     front: NeighborIntent,
     rear: NeighborIntent,
@@ -182,8 +192,8 @@ def test_oracle_completes_feasible_hidden_intent_merges_before_deadline() -> Non
             env.close()
 
 
-def test_oracle_experiment_exact_accelerate_yield_case_is_safe() -> None:
-    """The sweep case must use the same experiment path as this regression."""
+def test_oracle_experiment_exact_accelerate_yield_preserves_unsafe_completion() -> None:
+    """The sweep case must not reclassify an unsafe completion as a safe merge."""
     comparison = run_oracle_experiment(
         EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
         seed=8,
@@ -203,8 +213,9 @@ def test_oracle_experiment_exact_accelerate_yield_case_is_safe() -> None:
     )
 
     assert comparison.oracle.collision_count == 0
-    assert comparison.oracle.task_success
-    assert comparison.oracle.safe_lane_change_count > 0
+    assert not comparison.oracle.task_success
+    assert comparison.oracle.safe_lane_change_count == 0
+    assert comparison.oracle.unsafe_lane_change_count == 1
 
     hidden_intent_comparison = run_oracle_experiment(
         EnvironmentConfig(time_critical_episode_duration_seconds=8.0),
@@ -297,8 +308,8 @@ def test_unsafe_lane_change_penalty_is_charged_once_per_completed_event() -> Non
     scenario = ScenarioRequest(
         conflict_type=ConflictType.TIME_CRITICAL_MERGE,
         conflict_role=ConflictRole.FRONT,
-        target_distance=20.0,
-        relative_speed=0.0,
+        target_distance=5.0,
+        relative_speed=5.0,
         background_vehicle_count=0,
         front_intent=NeighborIntent.YIELD,
         rear_intent=NeighborIntent.MAINTAIN,
@@ -318,7 +329,7 @@ def test_unsafe_lane_change_penalty_is_charged_once_per_completed_event() -> Non
         coordinator = DecisionCoordinator(
             env=env,
             channel=env.create_communication_channel(),
-            planner=MessageAwareSafetyPlanner(),
+            planner=_AlwaysChangePlanner(),
             reward_calculator=RewardCalculator(env.project_config),
         )
 
