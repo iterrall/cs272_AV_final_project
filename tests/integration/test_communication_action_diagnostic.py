@@ -198,6 +198,91 @@ def test_unknown_and_no_conflict_are_distinct_planner_inputs() -> None:
     assert unknown_action != no_conflict_action
 
 
+def test_known_safe_ordinary_conflict_can_change_lane_but_unknown_stays_cautious() -> None:
+    planner = MessageAwareSafetyPlanner()
+    observation = np.asarray(
+        [20.0, 0.0, 1.0, 500.0, 0.0, 20.0, 5.0, 0.0],
+        dtype=np.float32,
+    )
+    unknown_action = planner.plan(observation, Message.unknown())
+    known_action = planner.plan(
+        observation,
+        Message(
+            conflict_type=ConflictType.CLOSING_GAP,
+            distance_bin=DistanceBin.MEDIUM,
+            gap_trend=GapTrend.CLOSING,
+        ),
+    )
+
+    assert unknown_action is DrivingAction.DECELERATE
+    assert known_action is DrivingAction.CHANGE_LANE
+
+
+def test_selective_response_reaches_message_aware_planner() -> None:
+    scenario = ScenarioRequest(
+        conflict_type=ConflictType.CLOSING_GAP,
+        conflict_role=ConflictRole.REAR,
+        target_distance=20.0,
+        relative_speed=5.0,
+        background_vehicle_count=0,
+    )
+    env = LaneChangeEnv(EnvironmentConfig(communication_cost=0.0), scenario_request=scenario)
+    try:
+        observation, _ = env.reset(seed=7)
+        planner = MessageAwareSafetyPlanner()
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=planner,
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+        result = coordinator.step(RequestAction.ASK_REAR)
+
+        assert result.request.message.conflict_type is ConflictType.CLOSING_GAP
+        assert planner.messages_seen[-1] == result.request.message
+        assert result.driving_action is DrivingAction.CHANGE_LANE
+        assert result.metrics.collision is False
+        del observation
+    finally:
+        env.close()
+
+
+def test_near_closing_gap_reply_preserves_safe_braking_decision() -> None:
+    scenario = ScenarioRequest(
+        conflict_type=ConflictType.CLOSING_GAP,
+        conflict_role=ConflictRole.REAR,
+        target_distance=5.0,
+        relative_speed=0.0,
+        background_vehicle_count=0,
+    )
+    env = LaneChangeEnv(EnvironmentConfig(communication_cost=0.0), scenario_request=scenario)
+    try:
+        observation, _ = env.reset(seed=7)
+        planner = MessageAwareSafetyPlanner()
+        coordinator = DecisionCoordinator(
+            env=env,
+            channel=env.create_communication_channel(),
+            planner=planner,
+            reward_calculator=RewardCalculator(env.project_config),
+        )
+        result = coordinator.step(RequestAction.ASK_REAR)
+
+        assert observation[5] == 5.0
+        assert result.request.message.conflict_type is ConflictType.CLOSING_GAP
+        assert result.request.message.distance_bin is DistanceBin.NEAR
+        assert result.request.message.gap_trend is GapTrend.STABLE
+        assert planner.messages_seen[-1] == result.request.message
+        assert result.driving_action is DrivingAction.DECELERATE
+        assert result.info["minimum_gap"] < env.project_config.safe_gap_threshold
+        assert result.info["gap_violation"] is True
+        assert result.info["ttc_violation"] is True
+        assert result.metrics.lane_change_attempted is False
+        assert result.metrics.lane_change_completed is False
+        assert result.info["collision"] is False
+    finally:
+        env.close()
+
+
 def test_full_planner_does_not_brake_for_a_far_opening_conflict() -> None:
     planner = MessageAwareSafetyPlanner()
     observation = np.asarray([20.0, 0.0, 1.0, 40.0, 0.0, 40.0, 0.0, 0.0], dtype=np.float32)

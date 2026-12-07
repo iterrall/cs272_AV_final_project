@@ -66,7 +66,13 @@ class MessageAwareSafetyPlanner:
             # while the no-information baseline remains safety-first.
             return DrivingAction.DECELERATE
         if message.conflict_type in (ConflictType.CLOSING_GAP, ConflictType.INCOMING_MERGE):
-            return DrivingAction.DECELERATE
+            # A truthful conflict reply identifies the risk; it is not itself
+            # a command to brake indefinitely. Reuse the visible-geometry
+            # safety policy so a known conflict can authorize a safe merge,
+            # while an actually unsafe gap still produces DECELERATE.
+            if message.distance_bin is DistanceBin.NEAR:
+                return DrivingAction.DECELERATE
+            return self.policy.select_action(observation)
         return self.policy.select_action(observation)
 
     def plan_full(

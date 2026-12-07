@@ -88,7 +88,7 @@ def _trace(seed: int, policy, label: str) -> tuple[dict, list[dict]]:
         env.close()
 
 
-def test_front_merge_trace_for_seeds_22_and_23_has_no_selective_collision() -> None:
+def test_front_merge_trace_for_seeds_22_and_23_records_deadline_failure_without_collision() -> None:
     for seed in (22, 23):
         no_result, no_rows = _trace(seed, NoCommunicationRequestPolicy(), "no")
         selective_result, selective_rows = _trace(

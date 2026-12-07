@@ -101,7 +101,15 @@ class StepMetrics:
 
 @dataclass(slots=True)
 class EpisodeMetrics:
-    """Aggregated metrics for one episode."""
+    """Aggregated metrics for one episode.
+
+    ``safe_lane_change_count`` counts safe lane-change completion events in
+    every scenario type. ``merge_success_count`` is narrower: it counts only
+    the explicit time-critical merge event, which requires completion inside
+    the configured merge window. Consequently, an ordinary closing-gap
+    episode may have one safe lane change and ``task_success=True`` while
+    retaining ``merge_success_count == 0``.
+    """
 
     steps: int = 0
     collision_count: int = 0

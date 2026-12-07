@@ -49,3 +49,18 @@ def test_planning_value_policy_uses_only_visible_kinematics() -> None:
 
     assert decision.request_action is RequestAction.ASK_FRONT
 
+
+def test_planning_value_policy_does_not_repeat_the_same_risk_query() -> None:
+    policy = PlanningValueRequestPolicy(EnvironmentConfig())
+    observation = np.asarray(
+        [20.0, 0.0, 1.0, 500.0, 0.0, 20.0, 5.0, 0.0],
+        dtype=np.float32,
+    )
+    rng = np.random.default_rng(7)
+
+    first = policy.select_request(observation, rng)
+    second = policy.select_request(observation, rng)
+
+    assert first.request_action is RequestAction.ASK_REAR
+    assert second == CommunicationDecision.no_request()
+

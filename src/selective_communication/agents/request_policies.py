@@ -182,6 +182,7 @@ class PlanningValueRequestPolicy(BaseRequestPolicy):
         if request_threshold < 0:
             raise ValueError("request_threshold must be non-negative")
         self.request_threshold = float(request_threshold)
+        self._risk_request_active = False
 
     def value_scores(self, observation: np.ndarray) -> dict[RequestAction, float]:
         """Return front/rear risk scores used to choose a request."""
@@ -206,7 +207,14 @@ class PlanningValueRequestPolicy(BaseRequestPolicy):
         scores = self.value_scores(observation)
         best_action = max(scores, key=scores.get)
         if scores[best_action] <= self.request_threshold:
+            self._risk_request_active = False
             return CommunicationDecision.no_request()
+        if self._risk_request_active:
+            # One truthful reply remains the latest information for this
+            # contiguous visible-risk episode. Repeating the same query every
+            # step only spends cost without adding information.
+            return CommunicationDecision.no_request()
+        self._risk_request_active = True
         return CommunicationDecision.request(best_action)
 
 
