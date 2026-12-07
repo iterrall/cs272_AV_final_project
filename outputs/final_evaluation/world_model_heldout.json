@@ -1,0 +1,74 @@
+{
+  "metrics": {
+    "transition_count": 20,
+    "episode_count": 7,
+    "test_loss": 3.4193780422210693,
+    "latent_prediction_mse": 0.02226102165877819,
+    "reward_prediction_mse": 2.1353871822357178,
+    "safety_bce": 0.6308383345603943,
+    "safety_accuracy": 0.8833333333333333,
+    "collision_accuracy": 0.95,
+    "ttc_violation_accuracy": 0.9,
+    "gap_violation_accuracy": 0.8,
+    "termination_bce": 0.6308915019035339,
+    "termination_accuracy": 0.825,
+    "terminated_accuracy": 0.95,
+    "truncated_accuracy": 0.7,
+    "imagined_rollout_reward_mean": 0.4071111168180193,
+    "actual_rollout_reward_mean": 3.817315544400896,
+    "rollout_reward_mae": 3.879685640335083,
+    "per_seed": [
+      {
+        "seed": 104,
+        "steps": 2,
+        "imagined_reward": 0.27640825510025024,
+        "actual_reward": -1.3667759895324707,
+        "reward_absolute_error": 1.643184244632721
+      },
+      {
+        "seed": 134,
+        "steps": 3,
+        "imagined_reward": 0.45318904519081116,
+        "actual_reward": 5.792722225189209,
+        "reward_absolute_error": 5.339533179998398
+      },
+      {
+        "seed": 130,
+        "steps": 3,
+        "imagined_reward": 0.3942016661167145,
+        "actual_reward": 3.7512474060058594,
+        "reward_absolute_error": 3.357045739889145
+      },
+      {
+        "seed": 102,
+        "steps": 3,
+        "imagined_reward": 0.40315350890159607,
+        "actual_reward": 2.757300615310669,
+        "reward_absolute_error": 2.354147106409073
+      },
+      {
+        "seed": 103,
+        "steps": 3,
+        "imagined_reward": 0.47215592861175537,
+        "actual_reward": 5.792722225189209,
+        "reward_absolute_error": 5.320566296577454
+      },
+      {
+        "seed": 121,
+        "steps": 3,
+        "imagined_reward": 0.40467384457588196,
+        "actual_reward": 4.20127010345459,
+        "reward_absolute_error": 3.796596258878708
+      },
+      {
+        "seed": 126,
+        "steps": 3,
+        "imagined_reward": 0.445995569229126,
+        "actual_reward": 5.792722225189209,
+        "reward_absolute_error": 5.346726655960083
+      }
+    ]
+  },
+  "checkpoint": "checkpoints/phase12/world_model_best.pt",
+  "dataset": "outputs/phase10_11/coverage_dataset.npz"
+}
